@@ -7,7 +7,7 @@ import {
   extractYouTubeId, FEEDBACK_TITLE_MAX, formatDate, formatTimestamp, getYouTubeThumbnail, splitTimestamps,
 } from '@/lib/utils';
 import YouTubePlayer, { YouTubePlayerHandle } from './YouTubePlayer';
-import { saveAuthorToken } from '@/lib/feedbackAuthorClient';
+import { getPushEndpoint, saveAuthorToken } from '@/lib/feedbackAuthorClient';
 
 const SEARCH_LIMIT = 20;
 const BODY_PLACEHOLDER = '예) 00:10 에 친 머리는 왜 득점이 아닌지 궁금합니다.\n01:23 에서 받아허리를 맞지 않으려면 어떻게 했어야 할까요?';
@@ -76,10 +76,12 @@ export default function FeedbackComposer({ initialVideoId }: { initialVideoId: s
     if (!/^\d{4}$/.test(password)) { setError('비밀번호를 숫자 4자리로 입력해주세요.'); return; }
     setSubmitting(true);
     try {
+      // 알림을 켠 기기면 엔드포인트를 같이 보냄 — 내 글에 댓글 알림 연결 + 새 글 알림에서 본인 제외
+      const pushEndpoint = await getPushEndpoint();
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...videoField, title: title.trim(), body: body.trim(), author_name: authorName.trim() || undefined, password }),
+        body: JSON.stringify({ ...videoField, title: title.trim(), body: body.trim(), author_name: authorName.trim() || undefined, password, push_endpoint: pushEndpoint || undefined }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || '등록 실패');

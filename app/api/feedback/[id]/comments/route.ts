@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { supabase } from '@/lib/supabase';
 import { isValidAuthorToken } from '@/lib/feedbackAuth';
+import { sendPushToFeedbackAuthor } from '@/lib/push';
 
 // 댓글 작성은 로그인 없이 개방 — 목록은 부모 게시글 GET(/api/feedback/[id])에 포함되어 내려감
 // parent_id가 있으면 대댓글 (대댓글에 다시 답글은 불가 — 1단계까지만)
@@ -43,5 +44,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   revalidatePath(`/feedback/${id}`);
+
+  // 글쓴이 본인이 단 댓글이 아니면 글쓴이 기기로만 알림
+  if (!data.is_author) {
+    after(() =>
+      sendPushToFeedbackAuthor(id, {
+        title: '게시물에 댓글이 달렸어요!',
+        body: data.body.length > 60 ? `${data.body.slice(0, 60)}…` : data.body,
+        url: `/feedback/${id}`,
+      })
+    );
+  }
   return NextResponse.json({ data }, { status: 201 });
 }

@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { FeedbackPost } from '@/lib/types';
 import { FEEDBACK_TITLE_MAX, splitTimestamps } from '@/lib/utils';
 import { authorToken, FEEDBACK_PASSWORD_PATTERN } from '@/lib/feedbackAuth';
 import { findOrCreateVideoFromYouTube } from '@/lib/feedbackVideo';
+import { linkFeedbackAuthorDevice, sendPushToAllSubscribers } from '@/lib/push';
 
 const FEEDBACK_SELECT = `
   *,
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
 // 시간 표기는 본문 안에 여러 개 적는 방식
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { youtube_url, title, body: postBody, author_name, password } = body;
+  const { youtube_url, title, body: postBody, author_name, password, push_endpoint } = body;
   let { video_id } = body;
 
   if ((!video_id && !youtube_url) || typeof postBody !== 'string' || !postBody.trim()) {
@@ -87,6 +88,18 @@ export async function POST(req: NextRequest) {
     await supabase.from('feedback_posts').delete().eq('id', data.id);
     return NextResponse.json({ error: '비밀번호 저장에 실패했습니다. 잠시 후 다시 시도해주세요.' }, { status: 500 });
   }
+
+  // 글쓴이 기기가 알림을 켜 두었으면 연결 — 이 글에 댓글이 달리면 이 기기로 알림
+  const authorEndpoint = typeof push_endpoint === 'string' && push_endpoint ? push_endpoint : null;
+  if (authorEndpoint) await linkFeedbackAuthorDevice([data.id], authorEndpoint);
+
+  // 알림을 켜 둔 모두에게 (글쓴이 본인 기기는 제외)
+  after(() =>
+    sendPushToAllSubscribers(
+      { title: '새 피드백 요청이 왔어요!', body: data.title || '', url: `/feedback/${data.id}` },
+      authorEndpoint
+    )
+  );
 
   return NextResponse.json({ data: withVideoType(data), author_token: authorToken(data.id) }, { status: 201 });
 }

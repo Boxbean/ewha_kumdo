@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { saveAuthorToken } from '@/lib/feedbackAuthorClient';
+import { linkAuthorDevice, saveAuthorToken } from '@/lib/feedbackAuthorClient';
 
 interface Props {
   postId: string;
@@ -35,7 +35,10 @@ export default function FeedbackPasswordModal({ postId, title, description, onSu
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || '비밀번호가 올바르지 않습니다.');
       // 비밀번호를 아는 사람 = 글쓴이 — 이 기기에서 쓰는 댓글도 글쓴이로 표시되게 저장
-      if (json.author_token) saveAuthorToken(postId, json.author_token);
+      if (json.author_token) {
+        saveAuthorToken(postId, json.author_token);
+        void linkAuthorDevice();
+      }
       onSuccess(password);
     } catch (err) {
       setError(err instanceof Error ? err.message : '오류 발생');

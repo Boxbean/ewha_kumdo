@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { urlBase64ToUint8Array } from '@/lib/utils';
+import { linkAuthorDevice } from '@/lib/feedbackAuthorClient';
 
 type PushState = 'unsupported' | 'ios-not-installed' | 'default' | 'subscribed' | 'denied' | 'loading';
 
@@ -71,6 +72,8 @@ export default function PushNotificationButton() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
     });
+    // 이 기기에서 쓴 피드백 글이 있으면, 그 글의 댓글 알림도 이 기기로 받도록 연결
+    void linkAuthorDevice(json.endpoint);
 
     setState('subscribed');
   }
