@@ -61,13 +61,15 @@ export function divisionFromTitle(title: string): string | null {
 export function buildBracketStageMap(matches: BracketMatch[]): Map<string, StageInfo> {
   const out = new Map<string, StageInfo>();
   const groups = groupByDivision(matches);
+  // 대진표마다 종목이 다르면(개인전·단체전) 종목으로, 같은 종목이 여럿이면(단별대회 2~6단부) 부문 이름으로 구분
+  const eventTypesDistinct = new Set(groups.map((g) => g.event_type)).size === groups.length;
   for (const g of groups) {
     const bySide = groupBySide(g.matches);
     const final = bySide.final[0] || null;
     const structA = buildSideStructure(bySide.A);
     const structB = buildSideStructure(bySide.B);
     const numbers = final ? assignMatchNumbers(structA, structB, final) : new Map<string, number>();
-    const division = groups.length > 1 ? g.event_type || g.division : null;
+    const division = groups.length > 1 ? (eventTypesDistinct && g.event_type) || g.division : null;
     for (const m of g.matches) {
       if (m.is_bye) continue;
       let stage: string | null = null;

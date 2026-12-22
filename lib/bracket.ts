@@ -139,7 +139,10 @@ export function groupByDivision(matches: BracketMatch[]): DivisionGroup[] {
     if (!map.has(key)) map.set(key, { division: m.division, event_type: m.event_type, matches: [] });
     map.get(key)!.matches.push(m);
   }
-  return Array.from(map.values());
+  // 개인전 → 단체전, 같은 종목은 부문 이름 순 ("여자 2단부" → "여자 3단부" …)
+  return Array.from(map.values()).sort(
+    (a, b) => a.event_type.localeCompare(b.event_type, 'ko') || a.division.localeCompare(b.division, 'ko', { numeric: true })
+  );
 }
 
 // 매치에 연결된 영상들 — 먼저 등록된 영상이 앞에 오도록 정렬 (대진표 번호 원은 첫 번째 영상으로 이동)
