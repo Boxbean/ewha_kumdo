@@ -1,3 +1,5 @@
+import { cleanParticipantList } from './participantTags';
+
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 const PARTICIPANT_SEP = /[\s,\-\/|·]+/;
@@ -9,10 +11,13 @@ export function parseParticipantsFromTitle(title: string): string[] {
   const parenIdx = title.indexOf('(');
   if (parenIdx === -1) return [];
   const str = title.slice(parenIdx + 1);
-  return str
-    .split(PARTICIPANT_SEP)
-    .map((s) => s.replace(/[)\s,\-\/|·]+$/, '').trim())
-    .filter(Boolean);
+  // 대회 영상 제목 "(홍 이검 안주희 vs 백 명무대)"처럼 이름 외 단어가 섞이므로 태그 정리 규칙으로 거름
+  return cleanParticipantList(
+    str
+      .split(PARTICIPANT_SEP)
+      .map((s) => s.replace(/[)\s,\-\/|·]+$/, '').trim())
+      .filter(Boolean)
+  );
 }
 
 /**
