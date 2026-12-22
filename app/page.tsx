@@ -6,7 +6,7 @@ export const revalidate = 30;
 import AppLayout from '@/components/AppLayout';
 import { getSupabase } from '@/lib/supabase';
 import { Shorts } from '@/lib/types';
-import { EMPTY_FILTERS, fetchVideosPage } from '@/lib/videoQueries';
+import { EMPTY_FILTERS, fetchHeroVideos, fetchVideosPage } from '@/lib/videoQueries';
 import HomeContent from './HomeContent';
 
 const PAGE_SIZE = 10;
@@ -15,9 +15,10 @@ const SHORTS_ROW_LIMIT = 50;
 
 export default async function HomePage() {
   const supabase = getSupabase();
-  const [videos, shortsRes] = await Promise.all([
+  const [videos, heroVideos, shortsRes] = await Promise.all([
     // 실패 시 예외를 그대로 던져야 캐시 갱신이 실패로 처리되어 직전 정상 화면이 유지됨 (빈 홈이 30초간 캐시되는 것 방지)
     fetchVideosPage(supabase, EMPTY_FILTERS, PAGE_SIZE, 0),
+    fetchHeroVideos(supabase),
     supabase.from('shorts').select('*').order('created_at', { ascending: false }).limit(SHORTS_ROW_LIMIT),
   ]);
 
@@ -25,6 +26,7 @@ export default async function HomePage() {
     <AppLayout>
       <HomeContent
         initialVideos={videos.data}
+        initialHero={heroVideos}
         total={videos.count}
         pageSize={PAGE_SIZE}
         shorts={(shortsRes.data as Shorts[]) || []}

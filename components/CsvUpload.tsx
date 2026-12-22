@@ -92,7 +92,11 @@ export default function CsvUpload({ onSuccess }: CsvUploadProps) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || '업로드 실패');
-      setResult(`${json.count}개 영상이 등록되었습니다.`);
+      const skipped: string[] = json.skipped || [];
+      setResult(
+        `${json.count}개 영상이 등록되었습니다.` +
+          (skipped.length ? ` (이미 등록된 영상 ${skipped.length}개는 건너뜀: ${skipped.join(', ')})` : '')
+      );
       setRows([]);
       setFileName('');
       onSuccess();

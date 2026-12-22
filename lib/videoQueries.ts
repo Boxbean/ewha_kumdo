@@ -59,6 +59,36 @@ export function applyFilters(query: any, f: VideoFilters): any {
   return q;
 }
 
+// 정규운동 하루 영상은 전면/후면 등 몇 개뿐 — 이보다 많으면 대회 연결 없이 올라온 대회 영상으로 봄
+export const PRACTICE_DAY_MAX = 4;
+
+// 홈 히어로("최근 운동"): 가장 최근에 등록된 정규운동(대회 아닌) 날짜의 영상들.
+// 피드 첫 페이지와 따로 조회 — 대회 직후엔 첫 페이지가 대회 영상으로 꽉 차서 피드에서 고르면 히어로가 비어버림.
+// 대회를 연결하지 않고 올린 대회 영상(하루 수십 개)은 큰 영상 + "전면 1…전면 40" 탭이 되므로 그런 날은 건너뜀
+export async function fetchHeroVideos(supabase: SupabaseClient): Promise<Video[]> {
+  const { data: recent, error } = await supabase
+    .from('videos')
+    .select('date')
+    .is('competition_id', null)
+    .order('date', { ascending: false })
+    .limit(300);
+  if (error) throw error;
+  const perDate = new Map<string, number>();
+  for (const r of recent || []) perDate.set(r.date, (perDate.get(r.date) || 0) + 1);
+  // 운동 날짜 최신순 — 등록순으로 고르면 예전 날짜 영상 하나를 늦게 올렸을 때 그게 "최근 운동"이 됨
+  // (방금 올린 예전 날짜 영상은 아래 피드의 "최근 업로드" 맨 앞에 따로 나옴). Map은 넣은 순서를 유지
+  const date = [...perDate.entries()].find(([, n]) => n <= PRACTICE_DAY_MAX)?.[0];
+  if (!date) return [];
+  const { data, error: e2 } = await supabase
+    .from('videos')
+    .select(VIDEO_SELECT)
+    .is('competition_id', null)
+    .eq('date', date)
+    .order('created_at', { ascending: true });
+  if (e2) throw e2;
+  return (data as Video[]) || [];
+}
+
 // 최근 업로드(3일) 영상을 등록순으로 맨 앞에, 나머지는 경기일 최신순으로 이어붙인 목록의 [offset, offset+limit) 구간
 export async function fetchVideosPage(
   supabase: SupabaseClient,

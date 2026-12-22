@@ -3,6 +3,7 @@ import { revalidatesSite } from '@/lib/revalidate';
 import { supabase } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/adminAuth';
 import { normalizeChapters } from '@/lib/utils';
+import { duplicateMessage, findVideosByYouTubeIds } from '@/lib/videoDuplicates';
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,6 +33,14 @@ export const PATCH = revalidatesSite(async function PATCH(req: NextRequest, { pa
   if ('competition_id' in body) update.competition_id = body.competition_id ?? null;
   if ('bracket_match_id' in body) update.bracket_match_id = body.bracket_match_id ?? null;
   if ('chapters' in body) update.chapters = normalizeChapters(body.chapters);
+
+  // 수정으로 주소를 바꿀 때도 다른 영상과 겹치지 않게 (자기 자신은 제외)
+  if (typeof update.youtube_url === 'string') {
+    const existing = (await findVideosByYouTubeIds(supabase, [update.youtube_url], id)).values().next().value;
+    if (existing) {
+      return NextResponse.json({ error: duplicateMessage(existing), existing }, { status: 409 });
+    }
+  }
 
   const { data, error } = await supabase
     .from('videos')

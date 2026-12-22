@@ -3,7 +3,9 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
+import { Search } from 'lucide-react';
 import PushNotificationButton from './PushNotificationButton';
+import SearchOverlay from './SearchOverlay';
 import { TUTORIAL_ENABLED } from './TutorialTour';
 
 interface HeaderProps {
@@ -13,18 +15,13 @@ interface HeaderProps {
 export default function Header({ onToggleSidebar }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [search, setSearch] = useState('');
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchSeed, setSearchSeed] = useState('');
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const q = search.trim();
-    setMobileSearchOpen(false);
-    if (q) {
-      router.push(`/search?q=${encodeURIComponent(q)}`);
-    } else {
-      router.push('/');
-    }
+  // 검색 결과 화면에서 다시 열면 지금 검색어를 채워 둠 (useSearchParams는 정적 페이지에 Suspense를 요구해서 열 때 주소를 직접 읽음)
+  function openSearch() {
+    setSearchSeed(pathname === '/search' ? new URLSearchParams(window.location.search).get('q') || '' : '');
+    setSearchOpen(true);
   }
 
   return (
@@ -42,34 +39,24 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
         {/* 남는 공간 — 이 뒤 그룹을 오른쪽으로 밀어냄 */}
         <div className="flex-1" />
 
-        {/* 검색 — 데스크톱: 인라인 폼 */}
-        <form id="tour-search" onSubmit={handleSearch} className="hidden md:flex flex-shrink-0">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="이름, 날짜, 주제 검색..."
-            className="w-44 h-8 px-3 text-sm rounded-l bg-white/15 text-white placeholder-white/60 border border-white/30 focus:outline-none focus:bg-white/20"
-          />
-          <button
-            type="submit"
-            className="h-8 px-3 text-sm bg-white/20 text-white border border-white/30 border-l-0 rounded-r hover:bg-white/30"
-          >
-            검색
-          </button>
-        </form>
-
-        {/* 검색 — 모바일: 아이콘 */}
+        {/* 검색 — 데스크톱: 검색창 모양 버튼 / 모바일: 아이콘. 둘 다 같은 검색 화면(SearchOverlay)을 엶 */}
+        <button
+          id="tour-search"
+          type="button"
+          onClick={openSearch}
+          className="hidden md:flex flex-shrink-0 items-center gap-2 w-56 h-8 px-3 rounded-full text-sm bg-white/15 text-white/70 border border-white/25 hover:bg-white/20 transition-colors"
+        >
+          <Search size={15} strokeWidth={2} />
+          <span className="truncate">이름, 대회, 날짜 검색</span>
+        </button>
         <button
           id="tour-search-mobile"
-          onClick={() => setMobileSearchOpen((v) => !v)}
-          className="flex md:hidden text-white w-9 h-9 items-center justify-center rounded hover:bg-white/10 flex-shrink-0"
+          type="button"
+          onClick={openSearch}
+          className="flex md:hidden text-white w-9 h-9 items-center justify-center rounded-full hover:bg-white/10 flex-shrink-0"
           aria-label="검색"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
+          <Search size={20} strokeWidth={2} />
         </button>
 
         {/* 알림 */}
@@ -109,37 +96,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
         </button>
       </header>
 
-      {/* 모바일 검색바 드롭다운 */}
-      {mobileSearchOpen && (
-        <div
-          className="fixed top-[52px] left-0 right-0 z-40 md:hidden px-3 py-2"
-          style={{ backgroundColor: '#003d25' }}
-        >
-          <form onSubmit={handleSearch} className="flex gap-2">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="이름, 날짜, 주제 검색..."
-              autoFocus
-              className="flex-1 h-9 px-3 text-sm rounded bg-white/15 text-white placeholder-white/60 border border-white/30 focus:outline-none focus:bg-white/20"
-            />
-            <button
-              type="submit"
-              className="h-9 px-4 text-sm bg-white text-[#00462A] font-semibold rounded"
-            >
-              검색
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileSearchOpen(false)}
-              className="h-9 px-2 text-white/60 hover:text-white"
-            >
-              ✕
-            </button>
-          </form>
-        </div>
-      )}
+      <SearchOverlay open={searchOpen} initialQuery={searchSeed} onClose={() => setSearchOpen(false)} />
     </>
   );
 }

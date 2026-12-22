@@ -41,6 +41,8 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
   const [deleteError, setDeleteError] = useState('');
   const [copyingRecent, setCopyingRecent] = useState(false);
   const [copyRecentMsg, setCopyRecentMsg] = useState('');
+  const [duplicate, setDuplicate] = useState<{ id: string; title: string; date: string } | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
 
   function resetForm() {
     setYoutubeUrl('');
@@ -56,6 +58,8 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
     setChapters([]);
     setError('');
     setApiError('');
+    setDuplicate(null);
+    setSavedId(null);
     setResultStatus(null);
   }
 
@@ -146,6 +150,7 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setDuplicate(null);
     if (!extractYouTubeId(youtubeUrl)) {
       setError('YouTube URL 형식이 올바르지 않습니다. (예: https://youtu.be/xxx 또는 https://www.youtube.com/watch?v=xxx)');
       return;
@@ -161,7 +166,13 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
         body: JSON.stringify(body),
       });
       const json = await res.json();
+      // 같은 유튜브 영상이 이미 있으면 결과 화면으로 넘기지 않고 폼에 그대로 두고 기존 영상 링크를 보여줌
+      if (res.status === 409 && json.existing) {
+        setDuplicate(json.existing);
+        return;
+      }
       if (!res.ok) throw new Error(json.error || '오류 발생');
+      setSavedId(json.data?.id || initial?.id || null);
       onSuccess();
       setResultStatus('success');
     } catch (err) {
@@ -199,6 +210,16 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
           <div className="text-3xl mb-2" style={{ color: '#00462A' }}>✓</div>
           <h3 className="text-lg font-bold" style={{ color: '#00462A' }}>등록 완료!</h3>
         </div>
+        {/* 목록에서는 운동 날짜순이라 예전 날짜 영상이 아래로 밀려 안 보일 수 있으므로, 방금 올린 영상으로 바로 확인하는 길을 둠 */}
+        {savedId && (
+          <button
+            onClick={() => router.push(`/video/${savedId}`)}
+            className="h-9 px-5 text-sm font-semibold rounded border"
+            style={{ borderColor: '#00462A', color: '#00462A' }}
+          >
+            방금 등록한 영상 보기
+          </button>
+        )}
         <div className="flex gap-3">
           <button
             onClick={resetForm}
@@ -546,6 +567,24 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
       )}
 
       {error && <p className="text-sm text-red-500">{error}</p>}
+
+      {duplicate && (
+        <div className="rounded-lg p-3 text-sm" style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}>
+          <p className="font-semibold text-red-600">이미 등록된 영상이에요</p>
+          <p className="mt-1" style={{ color: '#374151' }}>
+            &ldquo;{duplicate.title}&rdquo; ({duplicate.date})
+          </p>
+          <a
+            href={`/video/${duplicate.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block mt-2 text-xs font-semibold underline"
+            style={{ color: '#00462A' }}
+          >
+            등록된 영상 보기 ↗
+          </a>
+        </div>
+      )}
 
       <div className="flex gap-2 pt-1">
         <button

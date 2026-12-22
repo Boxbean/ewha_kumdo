@@ -5,7 +5,8 @@ import { Video } from '@/lib/types';
 import { requireAdmin } from '@/lib/adminAuth';
 import { sendPushToAllSubscribers } from '@/lib/push';
 import { normalizeChapters } from '@/lib/utils';
-import { applyFilters, fetchVideosPage, parseFilters, VIDEO_SELECT } from '@/lib/videoQueries';
+import { applyFilters, fetchHeroVideos, fetchVideosPage, parseFilters, VIDEO_SELECT } from '@/lib/videoQueries';
+import { duplicateMessage, findVideosByYouTubeIds } from '@/lib/videoDuplicates';
 
 // 같은 날짜 영상(전면/후면 등)이 이 기간 안에 이미 등록됐다면 알림을 이미 보낸 것으로 보고 생략
 const PUSH_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -38,9 +39,21 @@ export async function GET(req: NextRequest) {
   const limit = Number(searchParams.get('limit') || '10');
   const offset = Number(searchParams.get('offset') || '0');
 
+  // 홈 히어로(최근 정규운동) — 당겨서 새로고침용
+  if (searchParams.get('hero') === '1') {
+    try {
+      return NextResponse.json({ data: await fetchHeroVideos(supabase) });
+    } catch (err) {
+      return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    }
+  }
+
   // 목록 탭: 최근 업로드 우선 노출 없이 운동 날짜 최신순 그대로
   if (searchParams.get('order') === 'date') {
-    const { data, count, error } = await applyFilters(supabase.from('videos').select(VIDEO_SELECT, { count: 'exact' }), filters)
+    let query = applyFilters(supabase.from('videos').select(VIDEO_SELECT, { count: 'exact' }), filters);
+    // 목록 탭은 대회 영상을 대회별 한 줄로 따로 접어 보여주므로 정규운동 영상만 페이지로 넘김
+    if (searchParams.get('practice') === '1') query = query.is('competition_id', null);
+    const { data, count, error } = await query
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
@@ -69,6 +82,11 @@ export const POST = revalidatesSite(async function POST(req: NextRequest) {
 
   if (!youtube_url || !title || !date || !angle) {
     return NextResponse.json({ error: '필수 항목 누락' }, { status: 400 });
+  }
+
+  const existing = (await findVideosByYouTubeIds(supabase, [youtube_url])).values().next().value;
+  if (existing) {
+    return NextResponse.json({ error: duplicateMessage(existing), existing }, { status: 409 });
   }
 
   const { data, error } = await supabase

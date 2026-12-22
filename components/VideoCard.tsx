@@ -49,7 +49,11 @@ export default function VideoCard({ video, priority, autoplay }: VideoCardProps)
 
   const competitionName = video.competition?.name;
   const opponent = getOpponent(video);
-  const headline = opponent?.name ? `vs ${opponent.name}` : getParticipantsHeadline(video);
+  // 우리 쪽이 없는 대회 경기(다른 팀끼리)는 양쪽 이름을, 그 외 아무 정보가 없으면 제목을 보여줌 —
+  // 대회 영상은 썸네일이 비슷해서 글자가 없으면 카드끼리 구분이 안 됨
+  const bm = video.bracket_match;
+  const matchup = bm?.player1_name && bm?.player2_name ? `${bm.player1_name} vs ${bm.player2_name}` : null;
+  const headline = opponent?.name ? `vs ${opponent.name}` : getParticipantsHeadline(video) ?? matchup ?? video.title;
 
   return (
     <Link href={`/video/${video.id}${autoplay ? '?autoplay=1' : ''}`} className="block group h-full">

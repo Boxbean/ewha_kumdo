@@ -19,12 +19,17 @@ export function parseParticipantsFromTitle(title: string): string[] {
  * 정규운동 영상 제목은 보통 "YYMMDD ..." 형식으로 시작 — 앞 6자리가 유효한 날짜면 그 날짜를 반환, 아니면 null
  */
 export function deriveDateFromTitle(title: string): string | null {
-  const prefix = title.slice(0, 6);
-  if (!/^\d{6}$/.test(prefix)) return null;
-  const yy = Number(prefix.slice(0, 2));
-  const mm = Number(prefix.slice(2, 4));
-  const dd = Number(prefix.slice(4, 6));
-  const year = 2000 + yy;
+  // 제목 맨 앞의 날짜: "261113", "20260202", "26 11 29", "26.11.29.", "2026-11-29" 등
+  // (예전엔 "261113"처럼 붙은 6자리만 알아봐서, 대회 영상의 "26 11 29 …"는 못 읽고 '어제'로 채워졌음)
+  const t = title.trim();
+  const m =
+    t.match(/^(\d{4}|\d{2})[\s.\-/]+(\d{1,2})[\s.\-/]+(\d{1,2})(?!\d)/) ||
+    t.match(/^(\d{4})(\d{2})(\d{2})(?!\d)/) ||
+    t.match(/^(\d{2})(\d{2})(\d{2})(?!\d)/);
+  if (!m) return null;
+  const year = m[1].length === 4 ? Number(m[1]) : 2000 + Number(m[1]);
+  const mm = Number(m[2]);
+  const dd = Number(m[3]);
   const parsed = new Date(year, mm - 1, dd);
   if (parsed.getFullYear() !== year || parsed.getMonth() !== mm - 1 || parsed.getDate() !== dd) return null;
   return `${year}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;

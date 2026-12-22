@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/adminAuth';
 import { sendPushToAllSubscribers } from '@/lib/push';
 import Papa from 'papaparse';
+import { extractYouTubeId } from '@/lib/utils';
+import { findVideosByYouTubeIds } from '@/lib/videoDuplicates';
 
 export const POST = revalidatesSite(async function POST(req: NextRequest) {
   const authError = requireAdmin(req);
@@ -26,7 +28,7 @@ export const POST = revalidatesSite(async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'CSV 파싱 오류', details: parsed.errors }, { status: 400 });
   }
 
-  const rows = parsed.data.map((row) => ({
+  const allRows = parsed.data.map((row) => ({
     youtube_url: row.youtube_url,
     date: row.date,
     angle: row.angle,
@@ -37,6 +39,23 @@ export const POST = revalidatesSite(async function POST(req: NextRequest) {
     topic: row.topic || null,
     uploader: row.uploader || null,
   }));
+
+  // 이미 등록된 영상 / CSV 안에서 반복된 영상은 건너뛰고 나머지만 등록
+  const existing = await findVideosByYouTubeIds(supabase, allRows.map((r) => r.youtube_url));
+  const seen = new Set<string>();
+  const skipped: string[] = [];
+  const rows = allRows.filter((r) => {
+    const ytId = extractYouTubeId(r.youtube_url);
+    if (ytId && (existing.has(ytId) || seen.has(ytId))) {
+      skipped.push(r.title);
+      return false;
+    }
+    if (ytId) seen.add(ytId);
+    return true;
+  });
+  if (rows.length === 0) {
+    return NextResponse.json({ error: `모두 이미 등록된 영상입니다 (${skipped.length}개)`, skipped }, { status: 409 });
+  }
 
   const { data, error } = await supabase.from('videos').insert(rows).select();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -51,5 +70,5 @@ export const POST = revalidatesSite(async function POST(req: NextRequest) {
     })
   );
 
-  return NextResponse.json({ data, count: rows.length }, { status: 201 });
+  return NextResponse.json({ data, count: rows.length, skipped }, { status: 201 });
 });
