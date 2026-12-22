@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getAuthorToken } from '@/lib/feedbackAuthorClient';
+import { getAuthorToken, getPushEndpoint } from '@/lib/feedbackAuthorClient';
 import FeedbackPasswordModal from './FeedbackPasswordModal';
 
 const MAIN_PLACEHOLDER = '다양한 피드백을 남겨주세요. 즐거운 검도생활을 위하여 댓글은 둥글게 부탁드립니다 ☺️';
@@ -38,6 +38,8 @@ export default function FeedbackCommentForm({ postId, onSuccess, parentId, onCan
     }
     setLoading(true);
     try {
+      // 알림을 켠 기기면 이 댓글에 좋아요가 눌렸을 때 이 기기로 알림이 오도록 함께 보냄
+      const pushEndpoint = await getPushEndpoint();
       const res = await fetch(`/api/feedback/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -46,6 +48,7 @@ export default function FeedbackCommentForm({ postId, onSuccess, parentId, onCan
           author_name: authorName || undefined,
           parent_id: parentId,
           author_token: getAuthorToken(postId) || undefined,
+          push_endpoint: pushEndpoint || undefined,
         }),
       });
       const json = await res.json();

@@ -45,8 +45,9 @@ export async function sendPushToAdmins(payload: PushPayload): Promise<void> {
   await deliver(subs, payload);
 }
 
-// 피드백 글쓴이 기기에만 발송 — 내 글에 댓글이 달렸을 때
-export async function sendPushToFeedbackAuthor(postId: string, payload: PushPayload): Promise<void> {
+// 피드백 글쓴이 기기에만 발송 — 내 글에 댓글이 달렸을 때, 글쓴이가 단 댓글에 좋아요가 눌렸을 때
+// excludeEndpoint: 알림을 일으킨 본인 기기는 제외 (예: 내 댓글에 내가 좋아요)
+export async function sendPushToFeedbackAuthor(postId: string, payload: PushPayload, excludeEndpoint?: string | null): Promise<void> {
   if (!vapidConfigured) return;
   const { data: links, error } = await supabase
     .from('feedback_post_author_devices')
@@ -57,9 +58,32 @@ export async function sendPushToFeedbackAuthor(postId: string, payload: PushPayl
   const { data: subs } = await supabase
     .from('push_subscriptions')
     .select('endpoint, p256dh, auth')
-    .in('endpoint', links.map((l) => l.endpoint));
+    .in('endpoint', links.map((l) => l.endpoint).filter((e) => e !== excludeEndpoint));
   if (!subs) return;
   await deliver(subs, payload);
+}
+
+// 댓글 단 기기에만 발송 — 내 댓글에 좋아요가 눌렸을 때 (docs/migration-feedback-comment-push-2026.sql 실행 후 동작)
+export async function sendPushToCommentAuthor(commentId: string, payload: PushPayload, excludeEndpoint?: string | null): Promise<void> {
+  if (!vapidConfigured) return;
+  const { data: links, error } = await supabase
+    .from('feedback_comment_author_devices')
+    .select('endpoint')
+    .eq('feedback_comment_id', commentId);
+  if (error || !links || links.length === 0) return;
+  const endpoints = links.map((l) => l.endpoint).filter((e) => e !== excludeEndpoint);
+  if (endpoints.length === 0) return;
+  const { data: subs } = await supabase.from('push_subscriptions').select('endpoint, p256dh, auth').in('endpoint', endpoints);
+  if (!subs) return;
+  await deliver(subs, payload);
+}
+
+// 댓글 단 기기를 댓글에 연결 — 알림을 켠(구독이 등록된) 기기만 연결됨. 테이블이 아직 없으면 조용히 실패
+export async function linkCommentAuthorDevice(commentId: string, endpoint: string): Promise<void> {
+  if (!endpoint) return;
+  await supabase
+    .from('feedback_comment_author_devices')
+    .upsert({ feedback_comment_id: commentId, endpoint }, { onConflict: 'feedback_comment_id,endpoint', ignoreDuplicates: true });
 }
 
 // 글쓴이 기기를 글에 연결 — 알림을 켠(구독이 등록된) 기기만 연결됨 (FK가 없는 엔드포인트를 거부)

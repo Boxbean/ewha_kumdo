@@ -11,6 +11,8 @@ import VideoPlayerSection from '@/components/VideoPlayerSection';
 import { getSupabase } from '@/lib/supabase';
 import { Video } from '@/lib/types';
 import { extractYouTubeId, formatDate } from '@/lib/utils';
+import { VIDEO_SELECT } from '@/lib/videoQueries';
+import { attachStages, fetchStageMap } from '@/lib/matchStage';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -108,7 +110,7 @@ export default async function VideoDetailPage({ params }: Props) {
 
         {/* 페어 영상 — 메인 영상/메타는 먼저 보내고 이 쿼리는 뒤따라 스트리밍 */}
         <Suspense fallback={null}>
-          <PairVideos date={video.date} excludeId={video.id} />
+          <PairVideos date={video.date} excludeId={video.id} competitionId={video.competition_id ?? null} />
         </Suspense>
       </div>
     </AppLayout>
@@ -131,30 +133,40 @@ async function getMatchAngleTabs(matchId: string, currentId: string) {
   });
 }
 
-// 같은 날짜의 다른 영상 (페어 영상) — 카드에 대회명/상대 정보를 보여주기 위한 조인 포함
-async function PairVideos({ date, excludeId }: { date: string; excludeId: string }) {
-  const { data } = await getSupabase()
-    .from('videos')
-    .select(`
-      *,
-      competition:competitions(name),
-      bracket_match:bracket_matches(player1_name,player1_club,player1_is_ours,player2_name,player2_club,player2_is_ours)
-    `)
-    .eq('date', date)
-    .neq('id', excludeId)
-    .limit(6);
+// 같은 날짜의 다른 영상 — 대회 영상은 썸네일만으로는 구분이 어려워, 좌상단 배지에 대회명 대신 "8강 · 12경기"처럼
+// 몇 강·몇 번째 경기(대진표 번호)인지 보여주고 결승 → 준결승 → 8강 … 순으로 정렬 (lib/matchStage.ts)
+const PAIR_LIMIT = 12;
 
-  const pairVideos: Video[] = (data as Video[]) || [];
-  if (pairVideos.length === 0) return null;
+async function PairVideos({ date, excludeId, competitionId }: { date: string; excludeId: string; competitionId: string | null }) {
+  const supabase = getSupabase();
+  const { data } = await supabase.from('videos').select(VIDEO_SELECT).eq('date', date).neq('id', excludeId).limit(200);
+  const list: Video[] = (data as Video[]) || [];
+  if (list.length === 0) return null;
+
+  const compIds = [...new Set(list.map((v) => v.competition_id).filter((id): id is string => !!id))];
+  const staged = attachStages(list, await fetchStageMap(supabase, compIds));
+  // 지금 보는 영상과 같은 대회 영상을 먼저
+  const ordered = competitionId
+    ? [...staged.filter((v) => v.competition_id === competitionId), ...staged.filter((v) => v.competition_id !== competitionId)]
+    : staged;
+  const shown = ordered.slice(0, PAIR_LIMIT);
+  const more = ordered.length - shown.length;
 
   return (
     <div>
-      <h2 className="text-base font-bold mb-3" style={{ color: '#374151' }}>
-        같은 날짜의 다른 영상
-      </h2>
+      <div className="flex items-baseline justify-between mb-3">
+        <h2 className="text-base font-bold" style={{ color: '#374151' }}>
+          같은 날짜의 다른 영상
+        </h2>
+        {more > 0 && competitionId && (
+          <Link href={`/competition/${competitionId}`} className="text-xs py-2 -my-2 pl-3" style={{ color: '#6B7280' }}>
+            {more}개 더 보기 ›
+          </Link>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {pairVideos.map((v) => (
-          <VideoCard key={v.id} video={v} />
+        {shown.map((v) => (
+          <VideoCard key={v.id} video={v} badge={v.stage_label} />
         ))}
       </div>
     </div>

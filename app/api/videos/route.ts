@@ -7,6 +7,8 @@ import { sendPushToAllSubscribers } from '@/lib/push';
 import { normalizeChapters } from '@/lib/utils';
 import { applyFilters, fetchHeroVideos, fetchVideosPage, parseFilters, VIDEO_SELECT } from '@/lib/videoQueries';
 import { duplicateMessage, findVideosByYouTubeIds } from '@/lib/videoDuplicates';
+import { fetchCompetitionSummaries, fetchHomeHero } from '@/lib/homeFeed';
+import { fetchCompetitionVideosStaged } from '@/lib/matchStage';
 
 // 같은 날짜 영상(전면/후면 등)이 이 기간 안에 이미 등록됐다면 알림을 이미 보낸 것으로 보고 생략
 const PUSH_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -39,7 +41,28 @@ export async function GET(req: NextRequest) {
   const limit = Number(searchParams.get('limit') || '10');
   const offset = Number(searchParams.get('offset') || '0');
 
-  // 홈 히어로(최근 정규운동) — 당겨서 새로고침용
+  // 홈 맨 위 큰 영상 + 대회 목록 — 당겨서 새로고침용 (lib/homeFeed.ts)
+  if (searchParams.get('home') === '1') {
+    try {
+      const competitions = await fetchCompetitionSummaries(supabase);
+      return NextResponse.json({ hero: await fetchHomeHero(supabase, competitions), competitions });
+    } catch (err) {
+      return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    }
+  }
+
+  // 대회 한 곳의 영상을 결승 → 준결승 → 8강 … 순으로, 배지("8강 · 12경기")와 함께 — 홈 대회 줄용
+  const stagedComp = searchParams.get('competition_staged');
+  if (stagedComp) {
+    try {
+      const data = await fetchCompetitionVideosStaged(supabase, stagedComp);
+      return NextResponse.json({ data: data.slice(0, limit) }, { headers: { 'Cache-Control': 'private, max-age=30' } });
+    } catch (err) {
+      return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    }
+  }
+
+  // 홈 히어로(최근 정규운동) — 예전 클라이언트 호환용
   if (searchParams.get('hero') === '1') {
     try {
       return NextResponse.json({ data: await fetchHeroVideos(supabase) });
@@ -50,10 +73,8 @@ export async function GET(req: NextRequest) {
 
   // 목록 탭: 최근 업로드 우선 노출 없이 운동 날짜 최신순 그대로
   if (searchParams.get('order') === 'date') {
-    let query = applyFilters(supabase.from('videos').select(VIDEO_SELECT, { count: 'exact' }), filters);
-    // 목록 탭은 대회 영상을 대회별 한 줄로 따로 접어 보여주므로 정규운동 영상만 페이지로 넘김
-    if (searchParams.get('practice') === '1') query = query.is('competition_id', null);
-    const { data, count, error } = await query
+    // practice=1이면 정규운동만 (목록 탭은 대회 영상을 대회별 한 줄로 따로 접어 보여줌) — applyFilters에서 처리
+    const { data, count, error } = await applyFilters(supabase.from('videos').select(VIDEO_SELECT, { count: 'exact' }), filters)
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);

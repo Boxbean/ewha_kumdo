@@ -1,4 +1,6 @@
 import { Shorts } from '@/lib/types';
+import ShortsPoster from './ShortsPoster';
+import ShortsThumb from './ShortsThumb';
 
 interface ShortsGridProps {
   shorts: Shorts[];
@@ -53,22 +55,9 @@ export default function ShortsGrid({ shorts, onSelect }: ShortsGridProps) {
             aria-label={s.title}
           >
             {/* 썸네일이 없거나 만료로 로드 실패해도 아래 placeholder가 그대로 보이도록 항상 깔아둠 */}
-            <div
-              className="absolute inset-0 flex items-center justify-center text-3xl"
-              style={{ color: '#B9B9B9' }}
-            >
-              🎬
-            </div>
+            <ShortsPoster id={s.id} platform={s.platform} />
             {s.thumbnail_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={sharpenThumbnail(s.thumbnail_url)}
-                alt=""
-                loading={i < 6 ? 'eager' : 'lazy'}
-                referrerPolicy="no-referrer"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+              <ShortsThumb src={sharpenThumbnail(s.thumbnail_url)} eager={i < 6} className="absolute inset-0 w-full h-full object-cover" />
             )}
             <div
               className="absolute inset-x-0 bottom-0 pointer-events-none"

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { RefObject, useEffect, useRef, useState } from 'react';
 import { Video } from '@/lib/types';
 import { extractYouTubeId, formatDate, formatDuration, formatTimestamp } from '@/lib/utils';
@@ -9,12 +10,17 @@ import VideoMoreMenu from './VideoMoreMenu';
 import { useYouTubeDuration } from '@/lib/useYouTubeDuration';
 
 interface Props {
-  // 같은 날짜(한 번의 운동)의 영상들 — 전면/후면 등을 탭으로 전환
+  // 같은 날짜(한 번의 운동)의 영상들 — 전면/후면 등을 탭으로 전환.
+  // 대회면 결승 → 준결승 → 8강 … 순으로 정렬된 경기 영상들 (lib/homeFeed.ts)
   videos: Video[];
+  /** 대회일 때 탭 이름 ("개인전 결승", "준결승 1", 강을 모르면 "경기 1") — 없으면 앵글(전면/후면) */
+  tabLabels?: string[];
+  /** 대회일 때 — 제목을 대회명으로, 옆에 "전체보기" 링크 */
+  competition?: { id: string; name: string };
 }
 
 // 홈 최상단: 가장 최근 운동 영상을 유튜브 롱폼 카드처럼 꽉 찬 썸네일로 보여주고, 페이지 이동 없이 바로 재생
-export default function HomeHero({ videos }: Props) {
+export default function HomeHero({ videos, tabLabels: stageLabels, competition }: Props) {
   const [index, setIndex] = useState(0);
   // 와이파이(또는 유선) 연결이 확인될 때만 음소거 자동재생
   const [autoplay, setAutoplay] = useState<boolean | null>(null);
@@ -49,7 +55,7 @@ export default function HomeHero({ videos }: Props) {
   if (!videoId) return null;
 
   // 같은 앵글이 여러 개면 번호를 붙여 탭 이름이 겹치지 않게 함
-  const tabLabels = videos.map((v) => {
+  const tabLabels = stageLabels ?? videos.map((v) => {
     const same = videos.filter((x) => x.angle === v.angle);
     return same.length > 1 ? `${v.angle} ${same.indexOf(v) + 1}` : v.angle;
   });
@@ -58,8 +64,13 @@ export default function HomeHero({ videos }: Props) {
   return (
     // 모바일에서는 본문 좌우 여백(p-4)을 상쇄해 화면 폭에 꽉 차게, 데스크톱은 상세 페이지와 같은 폭으로 제한
     <section data-tour="home-hero" className="mb-6 -mx-4 md:mx-0 md:max-w-3xl">
-      <div className="px-4 md:px-0 mb-2">
-        <SectionTitle>최근 운동</SectionTitle>
+      <div className="px-4 md:px-0 mb-2 flex items-baseline justify-between">
+        <SectionTitle sub={competition ? formatDate(video.date) : undefined}>{competition ? competition.name : '최근 운동'}</SectionTitle>
+        {competition && (
+          <Link href={`/competition/${competition.id}`} className="text-xs py-2 -my-2 pl-3 flex-shrink-0" style={{ color: '#6B7280' }}>
+            전체보기 ›
+          </Link>
+        )}
       </div>
 
       <HeroPlayer

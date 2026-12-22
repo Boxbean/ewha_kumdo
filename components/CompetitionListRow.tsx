@@ -32,7 +32,9 @@ export default function CompetitionListRow({ comp }: { comp: CompetitionSummary 
 
   return (
     <div className="py-2">
+      {/* 일반 영상 줄(VideoListRow)과 같은 구조: [썸네일 44% + 글자] + 오른쪽 ⋮ 자리(w-8 -mr-2) — 썸네일 폭이 같은 기준으로 계산돼 나란히 맞음 */}
       <button type="button" onClick={toggle} aria-expanded={open} className="w-full flex items-start gap-3 text-left">
+        <span className="flex flex-1 min-w-0 items-start gap-3">
         <div
           className="relative flex-shrink-0 w-[44%] max-w-[240px] rounded-lg overflow-hidden"
           style={{ aspectRatio: '16/9', backgroundColor: '#e0e0e0' }}
@@ -58,13 +60,22 @@ export default function CompetitionListRow({ comp }: { comp: CompetitionSummary 
             {formatRelativeDate(comp.date)} · 대회 영상 {comp.count}개
           </p>
           <p className="text-xs mt-1.5 font-semibold" style={{ color: '#00462A' }}>
-            {open ? '접기 ▴' : '펼쳐 보기 ▾'}
+            {open ? '접기' : '펼쳐 보기'}
           </p>
         </div>
+        </span>
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 -mr-2 flex-shrink-0 flex items-center justify-center text-sm transition-transform"
+          style={{ color: '#6B7280', transform: open ? 'rotate(180deg)' : undefined }}
+        >
+          ▾
+        </span>
       </button>
 
       {open && (
-        <div className="mt-1 ml-3 pl-3 border-l-2" style={{ borderColor: '#d1e8dc' }}>
+        // 들여쓰면 펼친 영상 썸네일이 더 좁아지므로, 폭은 그대로 두고 옅은 배경으로만 묶음을 표시
+        <div className="mt-2 -mx-2 px-2 py-1 rounded-xl" style={{ backgroundColor: '#f3f8f5' }}>
           {error ? (
             <p className="text-xs py-3 text-red-500">{error}</p>
           ) : videos === null ? (

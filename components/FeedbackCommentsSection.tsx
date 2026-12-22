@@ -5,6 +5,7 @@ import { FeedbackComment } from '@/lib/types';
 import FeedbackCommentForm from './FeedbackCommentForm';
 import TimestampText from './TimestampText';
 import RelativeTime from './RelativeTime';
+import { getPushEndpoint } from '@/lib/feedbackAuthorClient';
 
 interface FeedbackCommentsSectionProps {
   postId: string;
@@ -64,10 +65,12 @@ export default function FeedbackCommentsSection({ postId, initialComments, onSee
     setComments((prev) => prev.map((c) => (c.id === commentId ? { ...c, like_count: Math.max(0, (c.like_count ?? 0) + delta) } : c)));
 
     try {
+      // 내 댓글에 내가 누른 좋아요는 알림을 보내지 않도록 이 기기 엔드포인트를 함께 보냄
+      const pushEndpoint = delta === 1 ? await getPushEndpoint() : null;
       const res = await fetch(`/api/feedback/${postId}/comments/${commentId}/like`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ delta }),
+        body: JSON.stringify({ delta, push_endpoint: pushEndpoint || undefined }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);

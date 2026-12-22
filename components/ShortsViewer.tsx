@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Shorts } from '@/lib/types';
 import { extractYouTubeId, getInstagramEmbedUrl } from '@/lib/utils';
 import YouTubePlayer from './YouTubePlayer';
+import ShortsPoster from './ShortsPoster';
+import ShortsThumb from './ShortsThumb';
 
 interface ShortsViewerProps {
   shorts: Shorts[];
@@ -116,18 +118,14 @@ function Slide({ shorts, isActive, onShare }: { shorts: Shorts; isActive: boolea
         </div>
       ) : isActive && igEmbed ? (
         <InstagramFullBleed src={igEmbed} title={shorts.title} />
-      ) : shorts.thumbnail_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={shorts.thumbnail_url}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          className="max-w-[520px] w-full object-contain"
-          style={{ maxHeight: 'calc(100dvh - 160px)' }}
-        />
       ) : (
-        <div className="text-5xl" style={{ color: '#555' }}>🎬</div>
+        // 재생 전(옆 화면) — 썸네일이 없거나 만료로 실패하면 아래 포스터가 보임
+        <div className="relative w-full max-w-[520px] overflow-hidden" style={{ height: 'calc(100dvh - 160px)' }}>
+          <ShortsPoster id={shorts.id} platform={shorts.platform} large />
+          {shorts.thumbnail_url && (
+            <ShortsThumb src={shorts.thumbnail_url} eager className="absolute inset-0 w-full h-full object-contain" style={{ backgroundColor: '#000' }} />
+          )}
+        </div>
       )}
 
       <div

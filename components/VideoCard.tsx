@@ -8,6 +8,8 @@ interface VideoCardProps {
   priority?: boolean;
   // 상세 페이지 진입 즉시 (음소거) 재생 — 홈에서 재생까지의 탭 수를 줄이기 위함
   autoplay?: boolean;
+  /** 좌상단 배지 문구 대체 — 대회 영상 목록에서 대회명 대신 "8강 · 12경기"처럼 몇 강·몇 번째 경기인지 보여줄 때 */
+  badge?: string | null;
 }
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -42,7 +44,7 @@ function getParticipantsHeadline(video: Video): string | null {
   return `${participants[featuredIndex]} 외 ${participants.length - 1}명`;
 }
 
-export default function VideoCard({ video, priority, autoplay }: VideoCardProps) {
+export default function VideoCard({ video, priority, autoplay, badge }: VideoCardProps) {
   const isNew = Date.now() - new Date(video.created_at).getTime() < THREE_DAYS_MS;
   const videoId = extractYouTubeId(video.youtube_url);
   const thumbnail = videoId ? getYouTubeThumbnail(videoId) : null;
@@ -91,7 +93,14 @@ export default function VideoCard({ video, priority, autoplay }: VideoCardProps)
 
           {/* 좌상단: 대회명 또는 주제 배지 / 우상단: New 배지 */}
           <div className="absolute top-1.5 left-1.5 right-1.5 flex items-start justify-between gap-1">
-            {competitionName ? (
+            {badge ? (
+              <span
+                className="text-xs font-semibold px-1.5 py-0.5 rounded truncate"
+                style={{ backgroundColor: competitionName ? getCompetitionColor(competitionName) : '#00462A', color: '#ffffff' }}
+              >
+                {badge}
+              </span>
+            ) : competitionName ? (
               <span
                 className="text-xs font-semibold px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: getCompetitionColor(competitionName), color: '#ffffff' }}

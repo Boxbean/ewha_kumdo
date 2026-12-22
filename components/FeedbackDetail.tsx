@@ -10,7 +10,7 @@ import FeedbackPostBody from './FeedbackPostBody';
 import FeedbackCommentsSection from './FeedbackCommentsSection';
 
 // 피드백 상세: 본문·댓글의 타임스탬프를 누르면 위 영상이 그 시점으로 이동
-export default function FeedbackDetail({ post }: { post: FeedbackPost }) {
+export default function FeedbackDetail({ post, stageLabel }: { post: FeedbackPost; stageLabel?: string | null }) {
   const playerRef = useRef<YouTubePlayerHandle>(null);
   const playerBoxRef = useRef<HTMLDivElement>(null);
   // 유튜브 쇼츠도 같은 플레이어로 띄워 타임스탬프 이동이 되게 함 (인스타 등은 기존 ShortsPlayer)
@@ -26,8 +26,18 @@ export default function FeedbackDetail({ post }: { post: FeedbackPost }) {
   }
   const onSeek = youtubeId ? seek : undefined;
 
-  const uploader = post.video ? post.video.uploader : post.shorts?.submitter_name;
-  const participants = post.video?.participants?.filter(Boolean) ?? [];
+  // 영상 아래: 어떤 경기(대회명 · 몇 강)인지, 대회가 아니면 "정규운동" / 참가 선수는 소속을 붙인 태그로
+  const v = post.video;
+  // 대회에 연결되지 않은 대회 영상(제목에 "회장기", "대회" 등)을 정규운동으로 적지 않도록 제목으로 한 번 더 확인
+  const isMatch = !!v && (!!v.competition_id || COMPETITION_TITLE.test(v.title));
+  const context = v
+    ? v.competition_id
+      ? [v.competition?.name || '대회', stageLabel].filter(Boolean).join(' · ')
+      : isMatch
+        ? '대회 경기'
+        : ['정규운동', v.topic].filter(Boolean).join(' · ')
+    : null;
+  const tags = v ? participantTags(v) : [];
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -56,11 +66,30 @@ export default function FeedbackDetail({ post }: { post: FeedbackPost }) {
           ) : (
             <p className="text-sm font-medium truncate" style={{ color: '#374151' }}>{post.shorts?.title}</p>
           )}
-          {uploader && (
-            <p className="text-xs truncate" style={{ color: '#9CA3AF' }}>작성자 {uploader}</p>
+          {context && (
+            <p className="text-xs truncate" style={{ color: '#6B7280' }}>
+              {isMatch ? '🏆 ' : '🥋 '}
+              {context}
+            </p>
           )}
-          {participants.length > 0 && (
-            <p className="text-xs truncate" style={{ color: '#9CA3AF' }}>참가 {participants.join(', ')}</p>
+          {tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1.5">
+              {tags.map((t) => (
+                <Link
+                  key={t.name}
+                  href={`/search?q=${encodeURIComponent(t.name)}`}
+                  className="inline-flex items-center gap-1 h-6 pl-2 pr-2.5 rounded-full border text-xs"
+                  style={
+                    t.ours
+                      ? { borderColor: '#b7d9c6', backgroundColor: '#eef7f2', color: '#00462A' }
+                      : { borderColor: '#e5e7eb', backgroundColor: '#f9fafb', color: '#374151' }
+                  }
+                >
+                  <span className="font-semibold">{t.name}</span>
+                  {t.club && <span style={{ color: t.ours ? '#3f7a5c' : '#9CA3AF' }}>{t.club}</span>}
+                </Link>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -107,4 +136,47 @@ function CoveredYouTubePlayer({
       )}
     </div>
   );
+}
+
+const COMPETITION_TITLE = /대회|회장기|시장기|협회장|연맹전|선수권|대선기|단별|[0-9]+강|결승|개인전|단체전/;
+
+type ParticipantTag = { name: string; club?: string; ours: boolean };
+
+// 참가 선수 태그 "이름 소속".
+// - 개인전 대진표: 선수 이름 + 소속(도장/학교)
+// - 단체전 대진표: 선수명 칸이 팀 이름, 소속 칸이 "이은솔·김민지·남서현" 같은 팀원 목록이라
+//   참가자 태그(개인)를 팀원 목록에서 찾아 "이은솔 이화여자대학교"처럼 팀 이름을 소속으로 붙임
+// - 대진표가 없으면 참가자 태그만 (우리 편인지 알 수 없으므로 강조 색 없이)
+function participantTags(v: NonNullable<FeedbackPost['video']>): ParticipantTag[] {
+  const bm = v.bracket_match;
+  const players = bm
+    ? [
+        { name: bm.player1_name || '', club: bm.player1_club || '', ours: bm.player1_is_ours },
+        { name: bm.player2_name || '', club: bm.player2_club || '', ours: bm.player2_is_ours },
+      ].filter((p) => p.name)
+    : [];
+  const members = (club: string) => club.split(/[·,/]/).map((x) => x.trim()).filter(Boolean);
+  const isTeam = players.some((p) => members(p.club).length > 1);
+
+  const out: ParticipantTag[] = [];
+  const seen = new Set<string>();
+  const used = new Set<string>();
+  const push = (t: ParticipantTag) => {
+    if (!t.name || seen.has(t.name)) return;
+    seen.add(t.name);
+    out.push(t);
+  };
+
+  for (const name of v.participants?.filter(Boolean) ?? []) {
+    const p = players.find((x) => x.name === name || (isTeam && members(x.club).includes(name)));
+    if (p) used.add(p.name);
+    push({ name, club: p ? (isTeam ? p.name : p.club || undefined) : undefined, ours: p?.ours ?? false });
+  }
+  // 참가자 태그에 없는 대진표 선수(또는 팀)도 보여줌 — 단체전은 팀 이름만
+  for (const p of players) {
+    if (used.has(p.name)) continue;
+    push({ name: p.name, club: isTeam ? undefined : p.club || undefined, ours: p.ours });
+  }
+  // 우리 편 먼저
+  return out.sort((a, b) => Number(b.ours) - Number(a.ours));
 }

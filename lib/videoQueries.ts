@@ -19,6 +19,8 @@ export interface VideoFilters {
   date: string;
   competition_id: string;
   search: string;
+  /** 대회에 연결되지 않은 영상만 (홈·목록 탭은 대회 영상을 대회별 한 줄로 따로 보여줌) */
+  practice?: boolean;
 }
 
 export const EMPTY_FILTERS: VideoFilters = { angle: '', participant: '', date: '', competition_id: '', search: '' };
@@ -30,6 +32,7 @@ export function parseFilters(searchParams: URLSearchParams): VideoFilters {
     date: searchParams.get('date') || '',
     competition_id: searchParams.get('competition_id') || '',
     search: searchParams.get('search') || '',
+    practice: searchParams.get('practice') === '1',
   };
 }
 
@@ -43,6 +46,7 @@ export function applyFilters(query: any, f: VideoFilters): any {
   if (f.participant) q = q.contains('participants', [f.participant]);
   if (f.date) q = q.eq('date', f.date);
   if (f.competition_id) q = q.eq('competition_id', f.competition_id);
+  if (f.practice) q = q.is('competition_id', null);
   if (f.search && !f.angle && !f.participant && !f.date && !f.competition_id) {
     // 앵글 키워드 검색
     const angles = ['전면', '후면', '기타'];

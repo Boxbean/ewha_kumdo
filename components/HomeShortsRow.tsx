@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Shorts } from '@/lib/types';
 import SectionTitle from './SectionTitle';
 import ShortsViewer from './ShortsViewer';
+import ShortsPoster from './ShortsPoster';
+import ShortsThumb from './ShortsThumb';
 
 // 앞의 몇 개는 최신 등록순으로 고정하고, 나머지는 방문할 때마다 섞어서 다양한 쇼츠가 노출되게 함
 const NEWEST_FIXED = 2;
@@ -51,19 +53,10 @@ export default function HomeShortsRow({ shorts: initial }: { shorts: Shorts[] })
             className="relative flex-shrink-0 w-32 rounded-xl overflow-hidden snap-start text-left"
             style={{ aspectRatio: '2/3', backgroundColor: '#e0e0e0' }}
           >
-            <div className="absolute inset-0 flex items-center justify-center text-2xl" style={{ color: '#B9B9B9' }}>
-              🎬
-            </div>
+            {/* 썸네일이 없거나 만료로 실패하면 아래 포스터가 보임 */}
+            <ShortsPoster id={s.id} platform={s.platform} />
             {s.thumbnail_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={s.thumbnail_url.replace('/mqdefault.jpg', '/hqdefault.jpg')}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+              <ShortsThumb src={s.thumbnail_url.replace('/mqdefault.jpg', '/hqdefault.jpg')} className="absolute inset-0 w-full h-full object-cover" />
             )}
             <div
               className="absolute inset-x-0 bottom-0 pointer-events-none"

@@ -14,17 +14,45 @@ export const COMPETITION_SERIES: CompetitionSeries[] = [
   { key: 'dobong', label: '도봉구청장기 대회', names: ['도봉구청장기 대회'] },
 ];
 
-// 관리자에서 프리셋 외 이름으로 등록된 대회(직접 입력)를 위한 임시 시리즈 키 접두어
-const CUSTOM_KEY_PREFIX = 'custom__';
+// 관리자에서 프리셋 외 이름으로 등록된 대회(직접 입력)를 위한 시리즈 키.
+// 대회명을 UTF-8 → base64url로 바꿔 영문·숫자만 쓰는 키로 만듦 — 예전 키("custom__" + 한글 퍼센트 인코딩)는
+// Vercel의 페이지 캐시(ISR)에서 시리즈 페이지·영상목록이 모두 500 에러가 났음 (로컬에서는 재현되지 않음)
+const CUSTOM_KEY_PREFIX = 'c-';
+const LEGACY_CUSTOM_KEY_PREFIX = 'custom__';
+
+function toBase64Url(text: string): string {
+  let bin = '';
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(s: string): string | null {
+  try {
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
 
 export function makeCustomSeriesKey(name: string): string {
-  return CUSTOM_KEY_PREFIX + encodeURIComponent(name);
+  return CUSTOM_KEY_PREFIX + toBase64Url(name);
 }
 
 function customSeriesFromKey(key: string): CompetitionSeries | undefined {
-  if (!key.startsWith(CUSTOM_KEY_PREFIX)) return undefined;
-  const name = decodeURIComponent(key.slice(CUSTOM_KEY_PREFIX.length));
-  return { key, label: name, names: [name] };
+  let name: string | null = null;
+  if (key.startsWith(CUSTOM_KEY_PREFIX)) {
+    name = fromBase64Url(key.slice(CUSTOM_KEY_PREFIX.length));
+  } else if (key.startsWith(LEGACY_CUSTOM_KEY_PREFIX)) {
+    // 예전에 공유된 링크도 열리도록 (가능한 환경에서)
+    try {
+      name = decodeURIComponent(key.slice(LEGACY_CUSTOM_KEY_PREFIX.length));
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) return undefined;
+  return { key: makeCustomSeriesKey(name), label: name, names: [name] };
 }
 
 export function getSeriesByKey(key: string): CompetitionSeries | undefined {
