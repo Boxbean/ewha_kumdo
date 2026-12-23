@@ -1,13 +1,14 @@
 import Link from 'next/link';
 
 interface Props {
-  active: 'series' | 'venues';
+  active: 'series' | 'venues' | 'schedule';
 }
 
 export default function CompetitionSubTabs({ active }: Props) {
   const tabs = [
     { key: 'series' as const, label: '대회 정보', href: '/competition' },
     { key: 'venues' as const, label: '경기장 정보', href: '/competition/venues' },
+    { key: 'schedule' as const, label: '대회 일정', href: '/competition/schedule' },
   ];
 
   return (
