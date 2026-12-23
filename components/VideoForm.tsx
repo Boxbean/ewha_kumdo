@@ -552,7 +552,7 @@ export default function VideoForm({ initial, onSuccess, onCancel, onDelete }: Vi
         </select>
         {competitionId && (
           <p className="text-xs mt-1" style={{ color: '#00462A' }}>
-            ✓ 대회 탭에서도 이 영상이 표시됩니다
+            ✓ 대회기록 탭에서도 이 영상이 표시됩니다
           </p>
         )}
       </div>

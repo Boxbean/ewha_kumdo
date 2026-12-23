@@ -3,7 +3,7 @@
 // confirmed = 그 해 공문이 나온 대회. rule = 패턴 대신 사람이 정한 추정
 // 새 공문이 나오면 해당 대회에 confirmed를 넣는다. 연락처·계좌는 넣지 않는다.
 
-export type Region = '서울' | '인천' | '경기' | '지방' | '기타';
+export type Region = '서울' | '인천' | '경기' | '전국';
 export type Confidence = '높음' | '보통' | '낮음';
 
 export interface Occurrence {
@@ -63,9 +63,9 @@ export const SERIES: ScheduleSeries[] = [
     { d: '2024-11-17', src: 'doc', round: 25, doc: '제25회 금천구회장기 공문' },
     { d: '2025-04-20', src: 'doc', round: 26, doc: '제26회 금천구회장기 공문' },
     { d: '2026-04-12', src: 'doc', round: 27, doc: '제27회 금천구회장기 공문' }] },
-  { id: 'daechukjeon', name: '대축전 대회', short: '대축전', region: '기타', occ: [
+  { id: 'daechukjeon', name: '대축전 대회', short: '대축전', region: '전국', occ: [
     { d: '2026-04-24', e: '2026-04-26', src: 'cal' }] },
-  { id: 'sahoein', name: '사회인검도대회', short: '사회인대회', region: '기타', occ: [
+  { id: 'sahoein', name: '사회인검도대회', short: '사회인대회', region: '전국', occ: [
     { d: '2024-06-08', e: '2024-06-09', src: 'cal' },
     { d: '2026-07-11', e: '2026-07-12', src: 'cal' }] },
   { id: 'gangdong-cj', name: '강동구청장배 검도대회', short: '강동구청장기', region: '서울',
@@ -75,7 +75,7 @@ export const SERIES: ScheduleSeries[] = [
     { d: '2026-07-18', src: 'cal' }] },
   { id: 'incheon-hj', name: '인천시회장기 검도대회', short: '인천시회장기', region: '인천', occ: [
     { d: '2026-08-08', e: '2026-08-09', src: 'cal' }] },
-  { id: 'jeongeup', name: '정읍시장배 생활체육 검도대회', short: '정읍시장기', region: '지방',
+  { id: 'jeongeup', name: '정읍시장배 생활체육 검도대회', short: '정읍시장기', region: '전국',
     place: '정읍 국민체육센터', org: '정읍시검도회·전북특별자치도검도회', occ: [
     { d: '2024-03-16', e: '2024-03-17', src: 'doc', round: 7, doc: '제7회 정읍시장배 대회요강' },
     { d: '2025-12-20', e: '2025-12-21', src: 'doc', round: 8, doc: '제8회 정읍시장배 대회요강' },

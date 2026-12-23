@@ -1,6 +1,7 @@
 import sys, os, zlib, struct, zipfile, io
 import olefile  # pip install olefile
 # 사용: python -X utf8 scripts/schedule/hwp2txt.py <공문 폴더> <텍스트 출력 폴더>
+# check_notices.py가 hwp_text()를 가져다 씀
 
 def hwp_text(data):
     ole = olefile.OleFileIO(io.BytesIO(data))
@@ -35,9 +36,10 @@ def hwp_text(data):
             i += size
     return '\n'.join(x for x in out if x.strip())
 
-src, dst = sys.argv[1], sys.argv[2]
-os.makedirs(dst, exist_ok=True)
-for name in sorted(os.listdir(src)):
+def main():
+  src, dst = sys.argv[1], sys.argv[2]
+  os.makedirs(dst, exist_ok=True)
+  for name in sorted(os.listdir(src)):
     p = os.path.join(src, name)
     items = []
     if name.lower().endswith('.zip'):
@@ -57,3 +59,7 @@ for name in sorted(os.listdir(src)):
         with open(os.path.join(dst, n + '.txt'), 'w', encoding='utf-8') as f:
             f.write(t)
         print(n, len(t))
+
+
+if __name__ == '__main__':
+    main()

@@ -104,7 +104,7 @@ const menus = [
   { href: '/list', label: '목록', Icon: IconList, tour: 'list' },
   { href: '/shorts', label: '쇼츠', Icon: IconShorts, tour: 'shorts' },
   { href: '/feedback', label: '피드백', Icon: IconFeedback, tour: 'feedback' },
-  { href: '/schedule', label: '대회 일정', Icon: IconSchedule, tour: 'schedule' },
+  { href: '/schedule', label: '예상 일정', Icon: IconSchedule, tour: 'schedule' },
   { href: '/calendar', label: '캘린더 보기', Icon: IconCalendar, tour: 'calendar' },
   { href: '/topic', label: '주제별 보기', Icon: IconBulb, tour: 'topic' },
   { href: '/competition', label: '대회 기록', Icon: IconTrophy, tour: 'competition' },
