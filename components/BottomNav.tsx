@@ -36,7 +36,7 @@ function IconTrophy() {
   );
 }
 
-// 쇼츠 탭 자리를 대회 일정으로 바꿈 — 쇼츠는 홈의 쇼츠 줄 [더보기]와 데스크톱 사이드바에서 들어감
+// 쇼츠 탭 대신 예상일정 탭을 둠 — 쇼츠는 홈의 쇼츠 줄 [더보기]와 데스크톱 사이드바에서 들어감
 function IconSchedule() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -59,9 +59,9 @@ function IconFeedback() {
 const menus = [
   { href: '/', label: '홈', Icon: IconHome, tour: 'home' },
   { href: '/list', label: '목록', Icon: IconList, tour: 'list' },
-  { href: '/schedule', label: '일정', Icon: IconSchedule, tour: 'schedule' },
+  { href: '/competition', label: '대회기록', Icon: IconTrophy, tour: 'competition' },
   { href: '/feedback', label: '피드백', Icon: IconFeedback, tour: 'feedback' },
-  { href: '/competition', label: '대회', Icon: IconTrophy, tour: 'competition' },
+  { href: '/schedule', label: '예상일정', Icon: IconSchedule, tour: 'schedule' },
 ];
 
 export default function BottomNav() {
