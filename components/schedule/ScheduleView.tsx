@@ -122,7 +122,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
   return (
     <div>
       {/* 새 공지 */}
-      <div className="mb-5 rounded-xl border overflow-hidden" style={{ borderColor: LINE }}>
+      <div data-tour="schedule-notices" className="mb-5 rounded-xl border overflow-hidden" style={{ borderColor: LINE }}>
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 py-2.5 border-b" style={{ backgroundColor: GSOFT, borderColor: LINE }}>
           <span className="text-sm font-bold" style={{ color: G }}>
             {fresh.length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: RED }} />}
@@ -157,7 +157,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
       </div>
 
       {/* 1년 한눈에 */}
-      <div className="grid grid-cols-6 md:grid-cols-12 gap-1.5 mb-6">
+      <div data-tour="schedule-months" className="grid grid-cols-6 md:grid-cols-12 gap-1.5 mb-6">
         {Array.from({ length: 12 }, (_, i) => {
           const m = i + 1;
           const es = byMonth(m);
