@@ -209,16 +209,16 @@ const STEPS: TourStep[] = [
   {
     section: '예상일정',
     page: onPage('/schedule'),
-    target: '[data-tour="schedule-notices"]',
-    title: '🔔 새 공지',
-    body: '서울시검도회 게시판에 새 대회 공지가 올라오면 여기에 보여요.\n매주 월·금에 확인하고, 공지를 누르면 원문으로 이동해요.',
+    target: '[data-tour="schedule-months"]',
+    title: '📅 월별 대회 수',
+    body: '대회 공문과 지난 개최일로 추측한 올해 대회를 달마다 모았어요. 초록색으로 채워진 건 공문이 나온 확정 일정이에요.\n\n달을 누르면 아래 달력이 바뀌고, 달력에서 대회를 누르면 이전 대회일정을 보거나 구글 캘린더에 넣을 수 있어요.',
   },
   {
     section: '예상일정',
     page: onPage('/schedule'),
-    target: '[data-tour="schedule-months"]',
-    title: '📅 올해 예상 일정',
-    body: '대회 공문과 지난 개최일로 추측한 올해 대회 일정이에요. 초록색으로 채워진 건 공문이 나온 확정 일정이에요.\n\n달을 누르면 아래 달력이 바뀌고, 달력에서 대회를 누르면 근거가 된 날짜를 보거나 구글 캘린더에 넣을 수 있어요.',
+    target: '[data-tour="schedule-notices"]',
+    title: '🔔 새로 등록된 대회 · 다가오는 대회',
+    body: '서울시검도회 게시판에 2주 안에 새로 올라온 대회와, 2주 안에 열리는 확정 대회를 보여줘요.\n대회를 누르면 원문 공지로 이동해요.',
   },
 
   // ── 메뉴 ──

@@ -5,7 +5,11 @@ import { SERIES, HOLIDAYS, SCHEDULE_YEAR, Region } from '@/lib/schedule/data';
 import { ScheduleEvent, buildEvents, warnings, patternLabel, parseDate, fmt, addDays, WD } from '@/lib/schedule/predict';
 
 // 서울시검도회 게시판 새 공지 (scripts/schedule/check_notices.py가 월·금에 갱신)
-export interface NoticeItem { id: number; title: string; posted: string | null; files: string[]; found: string; seed: boolean }
+// name·date·end·place는 본문이나 첨부 공문에서 읽은 값 — 못 읽으면 null
+export interface NoticeItem {
+  id: number; title: string; posted: string | null; files: string[]; found: string; seed: boolean;
+  name?: string | null; date?: string | null; end?: string | null; place?: string | null;
+}
 export interface Notices { checked: string | null; items: NoticeItem[] }
 
 const Y = SCHEDULE_YEAR;
@@ -17,17 +21,20 @@ const MUTE = '#6B7280';
 const RED = '#dc2626';
 const REDSOFT = '#fef2f2';
 const BOARD = 'http://www.seoulkumdo.org/bbs/board.php?bo_table=seoulkumdo';
-const REGIONS: ('전체' | Region)[] = ['전체', '서울', '인천', '경기', '지방', '기타'];
+const REGIONS: ('전체' | Region)[] = ['전체', '서울', '인천', '경기', '전국'];
+const SOON_DAYS = 14; // 새로 등록된 대회 / 다가오는 대회 기준
 
 const EVENTS = buildEvents(SERIES, Y);
 
 const md = (d: Date) => `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD[d.getUTCDay()]})`;
 const span = (e: ScheduleEvent) => md(e.start) + (e.end > e.start ? ' ~ ' + md(e.end) : '');
 const ymd = (d: Date) => fmt(d).replace(/-/g, '');
-const tag = (e: ScheduleEvent) => (e.kind === '확정' ? '확정' : `예상 · ${e.conf}`);
+const tag = (e: ScheduleEvent) => (e.kind === '확정' ? '확정' : '예상');
 const isLow = (e: ScheduleEvent) => e.kind === '예상' && e.conf === '낮음';
+// 달력 칸에는 대회 이름 앞 3글자만 (말줄임표 없이)
+const head3 = (s: string) => Array.from(s).slice(0, 3).join('');
 
-// 지난 개최일: "24년도: 9월 22일 | 25년도: 9월 14일"
+// 지난 개최일: "26년도: 9월 5일 | 25년도: 9월 6일" (최신순)
 function kday(a: string, b?: string) {
   const [, m, d] = a.split('-').map(Number);
   if (!b || b === a) return `${m}월 ${d}일`;
@@ -35,17 +42,29 @@ function kday(a: string, b?: string) {
   return m2 === m ? `${m}월 ${d}~${d2}일` : `${m}월 ${d}일~${m2}월 ${d2}일`;
 }
 const pastLine = (e: ScheduleEvent) =>
-  e.s.occ.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).map((o) => `${o.d.slice(2, 4)}년도: ${kday(o.d, o.e)}`).join(' | ');
+  e.s.occ.slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map((o) => `${o.d.slice(2, 4)}년도: ${kday(o.d, o.e)}`).join(' | ');
 
-// 확정 = 초록 채움, 예상 = 초록 테두리, 신뢰도 낮음 = 점선
+// 점선 테두리 — CSS dashed는 작은 도형에서 끊겨 보여서 촘촘한 줄무늬로 직접 그림
+function dashed(c: string, w = 1.5): React.CSSProperties {
+  const h = `repeating-linear-gradient(90deg, ${c} 0 2.5px, transparent 2.5px 4px)`;
+  const v = `repeating-linear-gradient(180deg, ${c} 0 2.5px, transparent 2.5px 4px)`;
+  return {
+    border: `${w}px solid transparent`,
+    backgroundImage: [h, h, v, v].join(', '),
+    backgroundSize: `100% ${w}px, 100% ${w}px, ${w}px 100%, ${w}px 100%`,
+    backgroundPosition: '0 0, 0 100%, 0 0, 100% 0',
+    backgroundRepeat: 'no-repeat',
+    backgroundOrigin: 'border-box',
+  };
+}
+
+// 확정 = 초록 채움, 예상 = 초록 실선, 예상(신뢰도 낮음) = 초록 점선
 function chipStyle(e: ScheduleEvent, cont = false): React.CSSProperties {
   const ok = e.kind === '확정';
-  return {
-    border: `1.5px ${isLow(e) ? 'dashed' : 'solid'} ${G}`,
-    backgroundColor: ok ? G : isLow(e) ? '#fff' : GSOFT,
-    color: ok ? '#fff' : G,
-    opacity: cont ? 0.55 : 1,
-  };
+  const base: React.CSSProperties = isLow(e)
+    ? { ...dashed(G), backgroundColor: '#fff' }
+    : { border: `1.5px solid ${G}`, backgroundColor: ok ? G : GSOFT };
+  return { ...base, color: ok ? '#fff' : G, opacity: cont ? 0.55 : 1 };
 }
 
 function gcalUrl(e: ScheduleEvent) {
@@ -74,17 +93,28 @@ function buildIcs(list: ScheduleEvent[]) {
   return out.join('\r\n') + '\r\n';
 }
 
+// 공지 날짜 "2026.12.6(일)" / "2027.1.23(토) ~ 1/24(일)"
+function noticeDate(d?: string | null, e?: string | null) {
+  if (!d) return null;
+  const a = parseDate(d);
+  const s = `${a.getUTCFullYear()}.${a.getUTCMonth() + 1}.${a.getUTCDate()}(${WD[a.getUTCDay()]})`;
+  return e && e !== d ? `${s} ~ ${md(parseDate(e))}` : s;
+}
+
+// 대회명 · 날짜 · 장소 한 줄
+interface Row { key: string; name: string; when: string | null; place?: string | null; href?: string; onClick?: () => void; isNew?: boolean }
+
 export default function ScheduleView({ notices }: { notices: Notices }) {
   const [month, setMonth] = useState(1);
   const [region, setRegion] = useState<'전체' | Region>('전체');
   const [open, setOpen] = useState<ScheduleEvent | null>(null);
   const [msg, setMsg] = useState('');
-  const [now, setNow] = useState<number | null>(null);
+  const [today, setToday] = useState<number | null>(null);
 
   // 오늘 날짜는 화면이 뜬 뒤에만 쓴다(서버 렌더와 어긋나지 않게)
   useEffect(() => {
     const t = new Date();
-    setNow(t.getTime());
+    setToday(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()));
     if (t.getFullYear() === Y) setMonth(t.getMonth() + 1);
   }, []);
 
@@ -105,10 +135,24 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
   const weeks = Math.ceil((first.getUTCDay() + daysIn) / 7);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(gridStart, i));
 
-  // 새 공지: 처음 기록(seed)이 아니고 찾은 지 2주 이내
-  const isNew = (i: NoticeItem) => now !== null && !i.seed && (now - parseDate(i.found).getTime()) / 864e5 <= 14;
-  const fresh = notices.items.filter(isNew);
-  const older = notices.items.filter((i) => !isNew(i)).slice(0, 8);
+  // 새로 등록된 대회: 처음 기록(seed)이 아니고 찾은 지 2주 이내인 공지
+  const days = (d: string) => (today === null ? NaN : (parseDate(d).getTime() - today) / 864e5);
+  const isFresh = (i: NoticeItem) => today !== null && !i.seed && -days(i.found) <= SOON_DAYS;
+  const noticeRow = (i: NoticeItem, isNew = false): Row => ({
+    key: `n${i.id}`, name: i.name || i.title, when: noticeDate(i.date, i.end), place: i.place, href: `${BOARD}&wr_id=${i.id}`, isNew,
+  });
+  const fresh = notices.items.filter(isFresh).map((i) => noticeRow(i, true));
+  const older = notices.items.filter((i) => !isFresh(i)).slice(0, 8).map((i) => noticeRow(i));
+
+  // 다가오는 대회: 오늘부터 2주 안에 열리는 확정 대회 (+ 날짜를 읽어 둔 공지)
+  const soon = (d: string) => days(d) >= 0 && days(d) <= SOON_DAYS;
+  const upcomingEvents = today === null ? [] : EVENTS.filter((e) => e.kind === '확정' && soon(fmt(e.start)));
+  const upcoming: Row[] = [
+    ...upcomingEvents.map((e) => ({ key: `e${e.s.id}`, name: e.s.name, when: `${Y}.` + span(e).replace(/^(\d+)\//, '$1.'), place: e.s.place, onClick: () => setOpen(e) })),
+    ...notices.items
+      .filter((i) => i.date && soon(i.date) && !upcomingEvents.some((e) => fmt(e.start) === i.date))
+      .map((i) => noticeRow(i)),
+  ];
 
   function downloadIcs() {
     const a = document.createElement('a');
@@ -121,43 +165,18 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
 
   return (
     <div>
-      {/* 새 공지 */}
-      <div data-tour="schedule-notices" className="mb-5 rounded-xl border overflow-hidden" style={{ borderColor: LINE }}>
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 py-2.5 border-b" style={{ backgroundColor: GSOFT, borderColor: LINE }}>
-          <span className="text-sm font-bold" style={{ color: G }}>
-            {fresh.length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: RED }} />}
-            새 공지 {fresh.length}건
-          </span>
-          <span className="text-xs" style={{ color: MUTE }}>
-            서울시검도회 게시판 · 월·금 확인{notices.checked ? ` · 마지막 확인 ${notices.checked}` : ''}
-          </span>
-        </div>
-        {fresh.length > 0 ? (
-          <ul className="py-1">{fresh.map((i) => <NoticeRow key={i.id} item={i} isNew />)}</ul>
-        ) : (
-          <p className="px-4 py-2.5 text-sm" style={{ color: MUTE }}>최근 2주 동안 새로 올라온 대회 공지가 없습니다.</p>
-        )}
-        {older.length > 0 && (
-          <details>
-            <summary className="px-4 py-2 text-xs cursor-pointer border-t" style={{ color: SUB, borderColor: LINE }}>지난 대회 공지 {older.length}건</summary>
-            <ul className="pb-1">{older.map((i) => <NoticeRow key={i.id} item={i} />)}</ul>
-          </details>
-        )}
-      </div>
-
-      {/* 안내 */}
-      <p className="text-sm mb-3" style={{ color: SUB }}>
-        대회 공문과 지난 개최일로 추측한 {Y}년 일정입니다. 초록색으로 채워진 것은 공문이 나온 확정 일정입니다. 대회를 누르면 근거가 된 날짜가 보입니다.
-      </p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mb-4 text-xs" style={{ color: SUB }}>
+      {/* 일러두기 */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mb-1.5 text-xs" style={{ color: SUB }}>
         <Legend label="확정" style={{ backgroundColor: G, border: `1.5px solid ${G}` }} />
-        <Legend label="예상(신뢰도 보통 이상)" style={{ backgroundColor: GSOFT, border: `1.5px solid ${G}` }} />
-        <Legend label="예상(신뢰도 낮음)" style={{ border: `1.5px dashed ${G}` }} />
-        <span>대회 {EVENTS.length}개 · 확정 {EVENTS.filter((e) => e.kind === '확정').length}개</span>
+        <Legend label="예상" style={{ backgroundColor: GSOFT, border: `1.5px solid ${G}` }} />
+        <Legend label="예상 · 신뢰도 낮음" style={{ ...dashed(G), backgroundColor: '#fff' }} />
       </div>
+      <p className="text-sm font-semibold mb-3" style={{ color: '#111' }}>
+        {Y} 예상 대회 {EVENTS.length}개, 확정 {EVENTS.filter((e) => e.kind === '확정').length}개
+      </p>
 
-      {/* 1년 한눈에 */}
-      <div data-tour="schedule-months" className="grid grid-cols-6 md:grid-cols-12 gap-1.5 mb-6">
+      {/* 월별 정리 */}
+      <div data-tour="schedule-months" className="grid grid-cols-6 md:grid-cols-12 gap-1.5 mb-5">
         {Array.from({ length: 12 }, (_, i) => {
           const m = i + 1;
           const es = byMonth(m);
@@ -177,7 +196,9 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
                   <i
                     key={e.s.id}
                     className="block h-[7px] rounded-sm"
-                    style={{ border: `1.5px ${isLow(e) ? 'dashed' : 'solid'} currentColor`, backgroundColor: e.kind === '확정' ? 'currentColor' : 'transparent', opacity: e.kind === '확정' ? 1 : 0.7 }}
+                    style={isLow(e)
+                      ? { ...dashed('currentColor'), opacity: 0.8 }
+                      : { border: '1.5px solid currentColor', backgroundColor: e.kind === '확정' ? 'currentColor' : 'transparent', opacity: e.kind === '확정' ? 1 : 0.8 }}
                   />
                 ))}
               </span>
@@ -187,26 +208,39 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
         })}
       </div>
 
+      {/* 새 공지 */}
+      <div data-tour="schedule-notices" className="mb-6 rounded-xl border px-4 py-3 flex flex-col gap-3" style={{ borderColor: LINE }}>
+        {fresh.length > 0 && <RowGroup title="새로 등록된 대회" rows={fresh} />}
+        {upcoming.length > 0 && <RowGroup title="다가오는 대회" rows={upcoming} />}
+        {fresh.length === 0 && upcoming.length === 0 && (
+          <p className="text-sm" style={{ color: MUTE }}>최근 2주 동안 새로 등록되거나 2주 안에 열리는 대회가 없습니다.</p>
+        )}
+        {older.length > 0 && (
+          <details>
+            <summary className="text-xs cursor-pointer" style={{ color: SUB }}>지난 대회 공지 {older.length}건</summary>
+            <ul className="mt-1">{older.map((r) => <RowItem key={r.key} r={r} />)}</ul>
+          </details>
+        )}
+      </div>
+
       {/* 달력 */}
-      <div className="flex flex-wrap items-center gap-3 mb-3">
-        <div className="flex items-center gap-1">
-          <button onClick={() => setMonth((m) => (m === 1 ? 12 : m - 1))} aria-label="이전 달" className="w-9 h-9 rounded hover:bg-black/5 flex items-center justify-center text-lg">‹</button>
-          <span className="font-bold text-base px-4 py-1.5 rounded-full" style={{ backgroundColor: G, color: '#fff' }}>{Y}년 {month}월</span>
-          <button onClick={() => setMonth((m) => (m === 12 ? 1 : m + 1))} aria-label="다음 달" className="w-9 h-9 rounded hover:bg-black/5 flex items-center justify-center text-lg">›</button>
-        </div>
-        <div className="flex flex-wrap gap-1.5 ml-auto" role="group" aria-label="지역">
-          {REGIONS.map((r) => (
-            <button
-              key={r}
-              onClick={() => setRegion(r)}
-              aria-pressed={region === r}
-              className="h-8 px-3 rounded-full border text-sm transition-colors"
-              style={{ borderColor: region === r ? G : LINE, backgroundColor: region === r ? G : '#fff', color: region === r ? '#fff' : SUB, fontWeight: region === r ? 600 : 400 }}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
+      <div className="flex items-center justify-center gap-1 mb-3">
+        <button onClick={() => setMonth((m) => (m === 1 ? 12 : m - 1))} aria-label="이전 달" className="w-9 h-9 rounded hover:bg-black/5 flex items-center justify-center text-lg">‹</button>
+        <span className="font-bold text-base px-4 py-1.5 rounded-full" style={{ backgroundColor: G, color: '#fff' }}>{Y}년 {month}월</span>
+        <button onClick={() => setMonth((m) => (m === 12 ? 1 : m + 1))} aria-label="다음 달" className="w-9 h-9 rounded hover:bg-black/5 flex items-center justify-center text-lg">›</button>
+      </div>
+      <div className="grid grid-cols-5 gap-1.5 mb-3" role="group" aria-label="지역">
+        {REGIONS.map((r) => (
+          <button
+            key={r}
+            onClick={() => setRegion(r)}
+            aria-pressed={region === r}
+            className="h-8 rounded-full border text-sm transition-colors"
+            style={{ borderColor: region === r ? G : LINE, backgroundColor: region === r ? G : '#fff', color: region === r ? '#fff' : SUB, fontWeight: region === r ? 600 : 400 }}
+          >
+            {r}
+          </button>
+        ))}
       </div>
 
       <div className="grid grid-cols-7 border rounded-xl overflow-hidden mb-8" style={{ borderColor: LINE }}>
@@ -220,7 +254,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
           return (
             <div
               key={i}
-              className="flex flex-col gap-[3px] p-0.5 md:p-1 min-h-[72px] md:min-h-[96px] border-b"
+              className="flex flex-col gap-[3px] p-0.5 md:p-1 min-h-[72px] md:min-h-[96px] border-b min-w-0"
               style={{
                 borderColor: LINE,
                 borderRight: (i + 1) % 7 ? `1px solid ${LINE}` : undefined,
@@ -228,9 +262,9 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
               }}
             >
               {inMonth && (
-                <span className="flex flex-wrap items-baseline gap-1 text-xs font-medium" style={{ color: hol || d.getUTCDay() === 0 ? RED : SUB }}>
+                <span className="flex flex-wrap items-baseline gap-x-1 text-xs font-medium leading-tight" style={{ color: hol || d.getUTCDay() === 0 ? RED : SUB }}>
                   {d.getUTCDate()}
-                  {hol && <span className="hidden md:inline text-[11px] font-normal">{hol}</span>}
+                  {hol && <span className="text-[10px] md:text-[11px] font-normal tracking-tight">{hol}</span>}
                 </span>
               )}
               {es.map((e) => (
@@ -238,10 +272,11 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
                   key={e.s.id}
                   onClick={() => setOpen(e)}
                   title={`${e.s.name} · ${tag(e)}`}
-                  className="block w-full text-left rounded px-1 md:px-1.5 py-[1px] text-[11px] md:text-xs font-medium truncate"
+                  aria-label={`${e.s.name} · ${tag(e)}`}
+                  className="block w-full text-center rounded px-0.5 py-[1px] text-[11px] md:text-xs font-medium whitespace-nowrap overflow-hidden"
                   style={chipStyle(e, +d !== +e.start)}
                 >
-                  {e.s.short}
+                  {head3(e.s.short)}
                 </button>
               ))}
             </div>
@@ -249,9 +284,8 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
         })}
       </div>
 
-      {/* 연간 일정 */}
-      <h2 className="text-base font-bold mb-1" style={{ color: '#111' }}>연간 일정</h2>
-      <p className="text-xs mb-3" style={{ color: MUTE }}>같은 날 열리는 대회도 모두 넣었습니다. 예상 일정은 공문이 나오면 꼭 다시 확인하세요.</p>
+      {/* 연간 예측 일정 */}
+      <h2 className="text-base font-bold mb-3" style={{ color: '#111' }}>{Y}년도 연간 예측 일정</h2>
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <button onClick={downloadIcs} className="h-9 px-4 rounded text-sm font-semibold" style={{ backgroundColor: G, color: '#fff' }}>
           전체 일정 .ics 받기
@@ -305,21 +339,35 @@ function Legend({ label, style }: { label: string; style: React.CSSProperties })
   );
 }
 
-function NoticeRow({ item, isNew }: { item: NoticeItem; isNew?: boolean }) {
+function RowGroup({ title, rows }: { title: string; rows: Row[] }) {
+  return (
+    <div>
+      <p className="text-sm font-bold mb-1" style={{ color: G }}>{title}</p>
+      <ul>{rows.map((r) => <RowItem key={r.key} r={r} />)}</ul>
+    </div>
+  );
+}
+
+function RowItem({ r }: { r: Row }) {
+  const body = (
+    <>
+      <span className="block text-sm font-medium truncate" style={{ color: '#111' }}>
+        {r.isNew && <span className="text-[10px] font-bold px-1 py-[1px] rounded mr-1.5 align-[1px]" style={{ backgroundColor: RED, color: '#fff' }}>NEW</span>}
+        {r.name}
+      </span>
+      <span className="block text-xs truncate" style={{ color: MUTE }}>
+        {[r.when || '날짜는 원문에서 확인', r.place].filter(Boolean).join(' · ')}
+      </span>
+    </>
+  );
+  const cls = 'block w-full text-left -mx-2 px-2 py-1.5 rounded-lg hover:bg-black/[0.03] transition-colors';
   return (
     <li>
-      <a
-        href={`${BOARD}&wr_id=${item.id}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-baseline gap-3 px-4 py-2 hover:bg-black/[0.03] transition-colors"
-      >
-        <span className="flex-1 min-w-0 text-sm font-medium truncate" style={{ color: '#111' }}>
-          {isNew && <span className="text-[10px] font-bold px-1 py-[1px] rounded mr-1.5 align-[1px]" style={{ backgroundColor: RED, color: '#fff' }}>NEW</span>}
-          {item.title}
-        </span>
-        {item.posted && <span className="text-xs whitespace-nowrap" style={{ color: MUTE }}>{item.posted.slice(5).replace('-', '/')} 게시</span>}
-      </a>
+      {r.href ? (
+        <a href={r.href} target="_blank" rel="noopener noreferrer" className={cls}>{body}</a>
+      ) : (
+        <button onClick={r.onClick} className={cls}>{body}</button>
+      )}
     </li>
   );
 }
@@ -327,9 +375,10 @@ function NoticeRow({ item, isNew }: { item: NoticeItem; isNew?: boolean }) {
 function EventDetail({ e, onClose }: { e: ScheduleEvent; onClose: () => void }) {
   const s = e.s;
   const w = warnings(e);
-  const src = (o: { src: string; doc?: string; unc?: boolean }) => (o.src === 'doc' ? `공문: ${o.doc}` : '달력 기록' + (o.unc ? ' (±1일)' : ''));
   const cands = e.pr ? e.pr.cands.slice().sort((a, b) => (a.o.d < b.o.d ? 1 : -1)) : [];
+  const past = s.occ.slice().sort((a, b) => (a.d < b.d ? 1 : -1));
   const showRange = e.kind !== '확정' && !e.why && e.pr && e.pr.spread > 0;
+  const day = (d: string) => `${d}(${WD[parseDate(d).getUTCDay()]})`;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="schedule-dlg-title">
@@ -356,21 +405,21 @@ function EventDetail({ e, onClose }: { e: ScheduleEvent; onClose: () => void }) 
               {w.map((t) => <p key={t}>{t}</p>)}
             </div>
           )}
-          <div>
-            <p className="text-xs mb-1" style={{ color: MUTE }}>근거</p>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {e.kind === '확정' && s.confirmed ? (
-                <li>{s.confirmed.doc} (제{s.confirmed.round}회)</li>
-              ) : (
-                cands.map((c) => (
-                  <li key={c.o.d}>
-                    {c.o.d}({WD[parseDate(c.o.d).getUTCDay()]}) · {patternLabel(c.p)} → {md(c.t)}
-                    <span style={{ color: MUTE }}> · {src(c.o)}{c.o.round ? ` · 제${c.o.round}회` : ''}{c.o.note ? ` · ${c.o.note}` : ''}</span>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
+          {(cands.length > 0 || past.length > 0) && (
+            <div>
+              <p className="text-xs mb-1" style={{ color: MUTE }}>이전 대회일정</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {cands.length > 0
+                  ? cands.map((c) => (
+                    <li key={c.o.d}>
+                      {day(c.o.d)}{c.o.round ? ` 제${c.o.round}회` : ''}
+                      <span style={{ color: MUTE }}> · {patternLabel(c.p)} → {md(c.t)}</span>
+                    </li>
+                  ))
+                  : past.map((o) => <li key={o.d}>{day(o.d)}{o.round ? ` 제${o.round}회` : ''}</li>)}
+              </ul>
+            </div>
+          )}
           <a
             href={gcalUrl(e)}
             target="_blank"

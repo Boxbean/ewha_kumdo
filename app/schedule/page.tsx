@@ -6,7 +6,7 @@ import notices from '@/lib/schedule/notices.json';
 export default function SchedulePage() {
   return (
     <AppLayout>
-      <h1 className="text-xl font-bold mb-4" style={{ color: '#00462A' }}>대회 일정</h1>
+      <h1 className="text-xl font-bold mb-4" style={{ color: '#00462A' }}>대회일정</h1>
 
       <ScheduleView notices={notices as Notices} />
     </AppLayout>

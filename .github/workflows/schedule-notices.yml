@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install olefile==0.47   # 첨부한 한글 공문에서 대회 날짜·장소를 읽는 데 씀
       - run: python scripts/schedule/check_notices.py
       - name: commit if changed
         run: |
