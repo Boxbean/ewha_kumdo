@@ -1,39 +1,64 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Video } from '@/lib/types';
 import { extractYouTubeId, formatRelativeDate, getYouTubeThumbnail } from '@/lib/utils';
+import { cachedCompVideos, loadCompVideos } from '@/lib/listState';
 import VideoListRow from './VideoListRow';
 import type { CompetitionSummary } from './VideoList';
 
-// 목록 탭의 대회 한 줄 (접힘) — 누르면 그 대회 영상을 불러와 아래에 펼침
-export default function CompetitionListRow({ comp }: { comp: CompetitionSummary }) {
-  const [open, setOpen] = useState(false);
-  const [videos, setVideos] = useState<Video[] | null>(null);
+interface Props {
+  comp: CompetitionSummary;
+  /** 뒤로 가기로 돌아왔을 때 펼쳐 둔 상태 그대로 */
+  initialOpen?: boolean;
+  onOpenChange?: (id: string, open: boolean) => void;
+}
+
+// 목록 탭의 대회 한 줄 (접힘) — 누르면 그 대회 영상을 아래에 펼침
+// 펼치기가 바로 되도록: 줄이 화면에 가까워지면 영상 목록을 미리 받아 두고, 받은 목록은 lib/listState에 보관
+export default function CompetitionListRow({ comp, initialOpen = false, onOpenChange }: Props) {
+  const [open, setOpen] = useState(initialOpen);
+  const [videos, setVideos] = useState<Video[] | null>(() => cachedCompVideos(comp.id));
   const [error, setError] = useState('');
+  const rowRef = useRef<HTMLDivElement>(null);
   const videoId = extractYouTubeId(comp.youtubeUrl);
 
-  async function toggle() {
+  function load() {
+    if (videos) return;
+    setError('');
+    loadCompVideos(comp.id)
+      .then(setVideos)
+      .catch((e) => setError(e instanceof Error ? e.message : '불러오기 실패'));
+  }
+
+  // 화면에 들어오기 조금 전에 미리 받아 둠 (펼쳐 둔 채 돌아온 경우엔 바로)
+  useEffect(() => {
+    if (videos) return;
+    if (open) { load(); return; }
+    const el = rowRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        loadCompVideos(comp.id).then(setVideos).catch(() => {}); // 미리 받기 실패는 펼칠 때 다시 시도
+      }
+    }, { rootMargin: '300px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comp.id]);
+
+  function toggle() {
     const next = !open;
     setOpen(next);
-    if (!next || videos) return;
-    setError('');
-    try {
-      // 대회 하루 영상은 많아야 수십 개라 한 번에 불러옴 (경기일 → 등록순)
-      const params = new URLSearchParams({ order: 'date', competition_id: comp.id, limit: '200', offset: '0' });
-      const res = await fetch(`/api/videos?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || '불러오기 실패');
-      setVideos(json.data || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '불러오기 실패');
-    }
+    onOpenChange?.(comp.id, next);
+    if (next) load();
   }
 
   return (
-    <div className="py-2">
+    <div ref={rowRef} className="py-2">
       {/* 일반 영상 줄(VideoListRow)과 같은 구조: [썸네일 44% + 글자] + 오른쪽 ⋮ 자리(w-8 -mr-2) — 썸네일 폭이 같은 기준으로 계산돼 나란히 맞음 */}
-      <button type="button" onClick={toggle} aria-expanded={open} className="w-full flex items-start gap-3 text-left">
+      <button type="button" onClick={toggle} onPointerDown={load} aria-expanded={open} className="w-full flex items-start gap-3 text-left">
         <span className="flex flex-1 min-w-0 items-start gap-3">
         <div
           className="relative flex-shrink-0 w-[44%] max-w-[240px] rounded-lg overflow-hidden"
