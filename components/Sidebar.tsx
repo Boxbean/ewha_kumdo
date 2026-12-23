@@ -71,6 +71,16 @@ function IconPlus() {
   );
 }
 
+function IconSchedule() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="5" width="18" height="16" rx="2"/>
+      <path d="M16 3v4M8 3v4M3 10h18"/>
+      <path d="M9 15l2 2 4-4"/>
+    </svg>
+  );
+}
+
 function IconShorts() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -94,6 +104,7 @@ const menus = [
   { href: '/list', label: '목록', Icon: IconList, tour: 'list' },
   { href: '/shorts', label: '쇼츠', Icon: IconShorts, tour: 'shorts' },
   { href: '/feedback', label: '피드백', Icon: IconFeedback, tour: 'feedback' },
+  { href: '/schedule', label: '대회 일정', Icon: IconSchedule, tour: 'schedule' },
   { href: '/calendar', label: '캘린더 보기', Icon: IconCalendar, tour: 'calendar' },
   { href: '/topic', label: '주제별 보기', Icon: IconBulb, tour: 'topic' },
   { href: '/competition', label: '대회 기록', Icon: IconTrophy, tour: 'competition' },

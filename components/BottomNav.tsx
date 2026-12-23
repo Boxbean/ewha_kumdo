@@ -36,11 +36,13 @@ function IconTrophy() {
   );
 }
 
-function IconShorts() {
+// 쇼츠 탭 자리를 대회 일정으로 바꿈 — 쇼츠는 홈의 쇼츠 줄 [더보기]와 데스크톱 사이드바에서 들어감
+function IconSchedule() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="4"/>
-      <path d="M10 9l5 3-5 3V9z"/>
+      <rect x="3" y="5" width="18" height="16" rx="2"/>
+      <path d="M16 3v4M8 3v4M3 10h18"/>
+      <path d="M9 15l2 2 4-4"/>
     </svg>
   );
 }
@@ -57,7 +59,7 @@ function IconFeedback() {
 const menus = [
   { href: '/', label: '홈', Icon: IconHome, tour: 'home' },
   { href: '/list', label: '목록', Icon: IconList, tour: 'list' },
-  { href: '/shorts', label: '쇼츠', Icon: IconShorts, tour: 'shorts' },
+  { href: '/schedule', label: '일정', Icon: IconSchedule, tour: 'schedule' },
   { href: '/feedback', label: '피드백', Icon: IconFeedback, tour: 'feedback' },
   { href: '/competition', label: '대회', Icon: IconTrophy, tour: 'competition' },
 ];
