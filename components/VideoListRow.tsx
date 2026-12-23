@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef } from 'react';
 import { Video } from '@/lib/types';
 import { extractYouTubeId, formatDuration, formatRelativeDate, getYouTubeThumbnail } from '@/lib/utils';
 import { useYouTubeDuration } from '@/lib/useYouTubeDuration';
@@ -11,7 +12,9 @@ const MAX_TAGS = 3;
 // 유튜브 채널 "동영상" 탭 스타일의 한 줄: 왼쪽 썸네일(영상 길이) · 오른쪽 제목/메타/참가자 · ⋮
 export default function VideoListRow({ video }: { video: Video }) {
   const videoId = extractYouTubeId(video.youtube_url);
-  const duration = useYouTubeDuration(videoId);
+  const thumbRef = useRef<HTMLDivElement>(null);
+  // 화면 가까이 온 줄만 영상 길이를 요청 (펼친 대회 영상 수십 개를 한꺼번에 요청하지 않도록)
+  const duration = useYouTubeDuration(videoId, thumbRef);
   const meta = [formatRelativeDate(video.date), video.competition?.name || video.topic].filter(Boolean).join(' · ');
   const extraTags = video.participants.length - MAX_TAGS;
 
@@ -20,6 +23,7 @@ export default function VideoListRow({ video }: { video: Video }) {
       {/* 행 전체를 누르면 상세 페이지로 가서 바로 재생 */}
       <Link href={`/video/${video.id}?autoplay=1`} className="flex flex-1 min-w-0 items-start gap-3">
         <div
+          ref={thumbRef}
           className="relative flex-shrink-0 w-[44%] max-w-[240px] rounded-lg overflow-hidden"
           style={{ aspectRatio: '16/9', backgroundColor: '#e0e0e0' }}
         >

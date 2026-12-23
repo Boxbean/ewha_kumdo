@@ -74,13 +74,19 @@ export async function GET(req: NextRequest) {
   // 목록 탭: 최근 업로드 우선 노출 없이 운동 날짜 최신순 그대로
   if (searchParams.get('order') === 'date') {
     // practice=1이면 정규운동만 (목록 탭은 대회 영상을 대회별 한 줄로 따로 접어 보여줌) — applyFilters에서 처리
-    const { data, count, error } = await applyFilters(supabase.from('videos').select(VIDEO_SELECT, { count: 'exact' }), filters)
+    // 목록 탭에서 대회 한 곳을 펼칠 때(competition_id)는 전체 개수가 필요 없어 count 쿼리를 생략하고,
+    // 공개 데이터라 Vercel CDN에 잠깐 캐시해 두어 펼치기가 바로 되게 함 (페이지 ISR revalidate=30과 같은 주기)
+    const compOnly = !!filters.competition_id;
+    const { data, count, error } = await applyFilters(
+      supabase.from('videos').select(VIDEO_SELECT, compOnly ? undefined : { count: 'exact' }),
+      filters
+    )
       .order('date', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ data: (data as Video[]) || [], count: count ?? 0 }, {
-      headers: { 'Cache-Control': 'private, max-age=30' },
+    return NextResponse.json({ data: (data as Video[]) || [], count: count ?? (data?.length ?? 0) }, {
+      headers: { 'Cache-Control': compOnly ? 'public, s-maxage=30, stale-while-revalidate=300' : 'private, max-age=30' },
     });
   }
 
