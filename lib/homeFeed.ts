@@ -43,13 +43,23 @@ export async function fetchCompetitionSummaries(supabase: SupabaseClient): Promi
 
 // 맨 위 큰 영상: 가장 최근 정규운동 날과 가장 최근 대회 중 더 최근 것.
 // 정규운동이면 전면/후면 탭, 대회면 결승 → 준결승 → 8강 … 순 탭 (강을 모르면 "경기 1, 2, 3…")
-export async function fetchHomeHero(supabase: SupabaseClient, competitions: CompetitionSummary[]): Promise<HomeHeroData> {
-  const practice = await fetchHeroVideos(supabase);
-  const latestComp = competitions[0];
-  const practiceDate = practice[0]?.date || '';
-  if (latestComp && latestComp.date >= practiceDate) {
-    const videos = await fetchCompetitionVideosStaged(supabase, latestComp.id);
-    if (videos.length > 0) return { kind: 'competition', competitionId: latestComp.id, videos, tabs: stageTabLabels(videos) };
-  }
+// practice: fetchHeroVideos 결과를 이미 받아 두었으면 넘김 — 대회 목록과 같이 병렬로 받아 왕복을 줄이려고
+export async function fetchHomeHero(
+  supabase: SupabaseClient, competitions: CompetitionSummary[], practice?: Video[]
+): Promise<HomeHeroData> {
+  const p = practice ?? (await fetchHeroVideos(supabase));
+  const comp = heroCompetition(competitions, p);
+  return heroFrom(comp, comp ? await fetchCompetitionVideosStaged(supabase, comp.id) : [], p);
+}
+
+/** 맨 위에 올릴 대회 후보 — 가장 최근 대회가 최근 정규운동 날보다 같거나 최근이면 그 대회 */
+export function heroCompetition(competitions: CompetitionSummary[], practice: Video[]): CompetitionSummary | null {
+  const latest = competitions[0];
+  return latest && latest.date >= (practice[0]?.date || '') ? latest : null;
+}
+
+/** 후보 대회의 영상이 있으면 대회 히어로, 없으면 정규운동 히어로 */
+export function heroFrom(comp: CompetitionSummary | null, staged: StagedVideo[], practice: Video[]): HomeHeroData {
+  if (comp && staged.length > 0) return { kind: 'competition', competitionId: comp.id, videos: staged, tabs: stageTabLabels(staged) };
   return { kind: 'practice', videos: practice };
 }

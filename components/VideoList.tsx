@@ -79,7 +79,10 @@ export default function VideoList({ initialVideos, practiceTotal, competitions, 
       const json = await res.json();
       const next: Video[] = json.data || [];
       // 그 사이 새 영상이 등록돼 구간이 밀려도 중복으로 보이지 않도록 id 기준으로 걸러냄
-      setVideos((prev) => [...prev, ...next.filter((v) => !prev.some((p) => p.id === v.id))]);
+      setVideos((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...next.filter((v) => !seen.has(v.id))];
+      });
     } finally {
       setLoading(false);
     }
