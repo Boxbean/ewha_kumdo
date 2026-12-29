@@ -70,3 +70,15 @@ html[data-splash-skip] .splash-content {
     stroke-dashoffset: 0;
   }
 }
+
+/* 튜토리얼 하이라이트 — 날아오지 않고 그 자리에서 살짝 조여지며 나타남 (어두운 배경은 그대로 유지) */
+.tour-spot-in {
+  animation: tour-spot-in 0.22s ease-out;
+}
+@keyframes tour-spot-in {
+  from { transform: scale(1.04); border-color: transparent; }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot-in { animation: none; }
+}

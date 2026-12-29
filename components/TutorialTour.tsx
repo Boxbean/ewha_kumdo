@@ -455,21 +455,24 @@ export default function TutorialTour() {
   return createPortal(
     <>
       {/* 어둡게 + 대상 자리만 밝게 뚫린 스포트라이트 */}
+      {/* 하이라이트는 날아오지 않고 그 자리에서 나타나게 함 — 단계마다 key를 바꿔 새로 그리고(위치 전환 없음), 테두리만 살짝 페이드인.
+          (예전엔 전체 어둡게 판과 같은 div를 재사용하며 top/left/width/height를 전환해서, 화면 가장자리에서 날아오는 것처럼 보였음) */}
       {hole ? (
         <div
-          className="fixed z-[9000] pointer-events-none rounded-xl"
+          key={`spot-${step}`}
+          className="fixed z-[9000] pointer-events-none rounded-xl tour-spot-in"
           style={{
             ...hole,
             boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)',
             border: current.clickTo ? '2px solid #fff' : '2px solid rgba(255,255,255,0.85)',
-            transition: 'top 0.2s, left 0.2s, width 0.2s, height 0.2s',
           }}
         />
       ) : (
-        <div className="fixed inset-0 z-[9000] pointer-events-none" style={{ backgroundColor: 'rgba(0,0,0,0.55)' }} />
+        <div key="dim" className="fixed inset-0 z-[9000] pointer-events-none" style={{ backgroundColor: 'rgba(0,0,0,0.55)' }} />
       )}
       {current.clickTo && hole && (
         <div
+          key={`ping-${step}`}
           className="fixed z-[9000] pointer-events-none rounded-xl animate-ping"
           style={{ ...hole, border: '2px solid #fff', opacity: 0.6 }}
         />
