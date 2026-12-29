@@ -36,14 +36,14 @@ const STEPS: TourStep[] = [
     section: '홈',
     page: onPage('/'),
     title: '👋 환영합니다!',
-    body: 'EWHA Kumdo 사용법을 탭별로 하나씩 알려드릴게요.\n중간중간 안내에 따라 화면을 직접 눌러보세요.',
+    body: '이검 아카이빙 앱 사용법을 차근차근 알려드릴게요.\n안내에 따라 화면을 직접 눌러보세요.',
   },
   {
     section: '홈',
     page: onPage('/'),
     target: '[data-tour="home-hero-player"]',
     title: '🎬 최근 운동',
-    body: '가장 최근 운동 영상이에요. 누르면 이 자리에서 바로 재생돼요.\n영상 아래 ⋮ 버튼으로 피드백 요청과 공유도 할 수 있어요.',
+    body: '가장 최신 운동 영상이에요. 누르면 바로 재생돼요.\n영상 아래 ⋮ 버튼으로 피드백 요청과 공유도 할 수 있어요.',
   },
   {
     section: '홈',
@@ -55,9 +55,9 @@ const STEPS: TourStep[] = [
   {
     section: '홈',
     page: onPage('/'),
-    target: '[data-tour="home-shorts"]',
-    title: '⚡ 검도쇼츠',
-    body: '짧은 검도 영상 모음이에요. 옆으로 넘기며 구경해보세요.\n[전체보기]를 누르면 쇼츠를 모두 볼 수 있고, 공유하고 싶은 영상도 거기서 올릴 수 있어요!',
+    target: '[data-tour="home-schedule"]',
+    title: '📣 대회 소식',
+    body: '2주 안에 올라온 대회 공고나, 가장 가까운 대회 일정을 짧게 보여줘요.\n누르면 공고 원문이나 예상일정 화면으로 이동해요. 검도쇼츠는 오른쪽 위 ☰ 메뉴에서 볼 수 있어요.',
   },
   {
     section: '홈',

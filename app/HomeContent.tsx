@@ -1,21 +1,20 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { Shorts, Video } from '@/lib/types';
+import { Video } from '@/lib/types';
 import type { CompetitionSummary, HomeHeroData } from '@/lib/homeFeed';
 import type { StagedVideo } from '@/lib/matchStage';
+import type { HomeHighlights } from '@/lib/schedule/highlights';
 import VideoGrid from '@/components/VideoGrid';
 import Pagination from '@/components/Pagination';
 import HomeHero from '@/components/HomeHero';
-import HomeShortsRow from '@/components/HomeShortsRow';
+import HomeScheduleCard from '@/components/HomeScheduleCard';
 import HomeCompetitionRow from '@/components/HomeCompetitionRow';
 import PullToRefresh from '@/components/PullToRefresh';
 import SectionTitle from '@/components/SectionTitle';
 import { formatDate } from '@/lib/utils';
 import { PRACTICE_DAY_MAX } from '@/lib/videoQueries';
 
-// app/page.tsx의 홈 쇼츠 줄 후보 수와 같게
-const SHORTS_ROW_LIMIT = 50;
 // lib/videoQueries.ts RECENT_UPLOAD_WINDOW_MS와 같게 — 이 안에 올라온 영상 묶음은 날짜와 상관없이 맨 위에 둠
 const RECENT_UPLOAD_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -30,11 +29,12 @@ interface Props {
   initialRows: Record<string, StagedVideo[]>;
   total: number;
   pageSize: number;
-  shorts: Shorts[];
+  // 쇼츠 줄 자리의 "대회 소식" — 새 공고 / 다가오는 대회 (lib/schedule/highlights.ts, 서버에서 계산)
+  highlights: HomeHighlights;
 }
 
 export default function HomeContent({
-  initialVideos, initialHero, competitions: initialCompetitions, initialRows, total: initialTotal, pageSize, shorts: initialShorts,
+  initialVideos, initialHero, competitions: initialCompetitions, initialRows, total: initialTotal, pageSize, highlights,
 }: Props) {
   const [videos, setVideos] = useState<Video[]>(initialVideos);
   const [hero, setHero] = useState<HomeHeroData>(initialHero);
@@ -44,14 +44,12 @@ export default function HomeContent({
   const [refreshTick, setRefreshTick] = useState(0);
   const [total, setTotal] = useState(initialTotal);
   const [loading, setLoading] = useState(false);
-  const [shorts, setShorts] = useState<Shorts[]>(initialShorts);
 
   // 당겨서 새로고침 — 서버 페이지는 30초 캐시라 방금 올린 영상이 안 보일 수 있으므로 API에서 새로 받음
   async function handleRefresh() {
-    const [videosRes, homeRes, shortsRes] = await Promise.all([
+    const [videosRes, homeRes] = await Promise.all([
       fetch(`/api/videos?practice=1&limit=${pageSize}&offset=0`, { cache: 'no-store' }),
       fetch('/api/videos?home=1', { cache: 'no-store' }),
-      fetch(`/api/shorts?limit=${SHORTS_ROW_LIMIT}`, { cache: 'no-store' }),
     ]);
     if (homeRes.ok) {
       const json = await homeRes.json();
@@ -64,10 +62,6 @@ export default function HomeContent({
       const json = await videosRes.json();
       setVideos(json.data || []);
       setTotal(json.count || 0);
-    }
-    if (shortsRes.ok) {
-      const json = await shortsRes.json();
-      setShorts(json.data || []);
     }
   }
 
@@ -122,7 +116,7 @@ export default function HomeContent({
         ) : (
           <HomeHero videos={hero.videos} />
         ))}
-      <HomeShortsRow shorts={shorts} />
+      <HomeScheduleCard notices={highlights.notices} next={highlights.next} />
 
       <div className="space-y-6">
         {feed.map((g) =>
