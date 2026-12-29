@@ -1,4 +1,4 @@
-// 대회 일정: 공문과 지난 개최일로 추측한 올해 대회 일정 + 서울시검도회 새 공지
+// 대회 일정: 공문과 지난 개최일로 추측한 올해 대회 일정 + 서울시·경기도검도회 새 공지
 // DB를 쓰지 않는 정적 페이지. 데이터는 lib/schedule/, 새 공지는 lib/schedule/notices.json(GitHub Actions가 갱신)
 import AppLayout from '@/components/AppLayout';
 import CompetitionSubTabs from '@/components/CompetitionSubTabs';
