@@ -4,6 +4,11 @@ import { Video } from './types';
 
 // 목록 탭 화면 상태 보관소 — 영상을 보고 "뒤로" 왔을 때 직전 화면(더 불러온 영상, 펼친 대회, 스크롤 위치)으로 돌려놓기 위함.
 // 페이지를 옮기면 목록 컴포넌트가 새로 그려져 상태가 사라지므로, 브라우저 탭이 살아 있는 동안 메모리에 둠(새로고침하면 비워짐).
+//
+// 어느 화면 상태인지는 브라우저 방문 기록(history.state)에 심어 둔 키로 찾음:
+// - 뒤로/앞으로 가기로 돌아오면 그 기록의 키가 그대로라 저장해 둔 화면을 꺼냄
+// - 탭이나 링크로 새로 들어오면 새 기록이라 키가 없음 → 맨 위부터
+// (예전에는 popstate 뒤 3초 안에 그려지면 "뒤로 가기"로 봤는데, 실제 앱에서 복원되지 않아 바꿈)
 
 export interface ListSnapshot {
   videos: Video[];
@@ -11,23 +16,33 @@ export interface ListSnapshot {
   scrollY: number;
 }
 
-let snapshot: ListSnapshot | null = null;
-let lastPop = 0;
+const KEY = '__ekumList';
+const MAX_SNAPSHOTS = 20;
+const snapshots = new Map<string, ListSnapshot>();
 
-// 뒤로/앞으로 가기로 들어왔는지 — 탭을 눌러 새로 들어온 경우엔 맨 위부터 보여줌
-if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => { lastPop = Date.now(); });
+/** 지금 방문 기록에 저장된 목록 화면 — 렌더 중에 불러도 되도록 읽기만 함 */
+export function readSnapshot(): { key: string | null; snapshot: ListSnapshot | null } {
+  if (typeof window === 'undefined') return { key: null, snapshot: null };
+  const key: string | null = window.history.state?.[KEY] ?? null;
+  return { key, snapshot: key ? snapshots.get(key) ?? null : null };
 }
 
-export function takeSnapshotIfBack(): ListSnapshot | null {
-  const back = Date.now() - lastPop < 3000;
-  const s = back ? snapshot : null;
-  if (!back) snapshot = null;
-  return s;
+/** 지금 방문 기록에 키가 없으면 새로 심음 (화면이 그려진 뒤에 부를 것) */
+export function ensureSnapshotKey(): string {
+  const state = window.history.state ?? {};
+  let key: string | undefined = state[KEY];
+  if (!key) {
+    key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    window.history.replaceState({ ...state, [KEY]: key }, '');
+  }
+  return key;
 }
 
-export function saveSnapshot(patch: Partial<ListSnapshot>) {
-  snapshot = { videos: [], openComps: [], scrollY: 0, ...snapshot, ...patch };
+export function saveSnapshot(key: string, patch: Partial<ListSnapshot>) {
+  const prev = snapshots.get(key);
+  snapshots.delete(key); // 최근 것을 뒤로 — 오래된 것부터 버림
+  snapshots.set(key, { videos: [], openComps: [], scrollY: 0, ...prev, ...patch });
+  while (snapshots.size > MAX_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value as string);
 }
 
 // 대회별 경기 영상 — 한 번 받은 것은 다시 받지 않고, 동시에 여러 번 요청해도 한 번만 보냄

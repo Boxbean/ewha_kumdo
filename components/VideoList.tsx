@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Video } from '@/lib/types';
-import { saveSnapshot, takeSnapshotIfBack } from '@/lib/listState';
+import { ensureSnapshotKey, readSnapshot, saveSnapshot } from '@/lib/listState';
 import Pagination from './Pagination';
 import VideoListRow from './VideoListRow';
 import CompetitionListRow from './CompetitionListRow';
@@ -29,7 +29,10 @@ type Row = { kind: 'video'; video: Video } | { kind: 'competition'; comp: Compet
 // 대회 영상은 대회별로 접힌 한 줄을 날짜 자리에 끼워 넣음 — 누르면 펼쳐서 경기 영상 목록을 보여줌
 export default function VideoList({ initialVideos, practiceTotal, competitions, pageSize }: Props) {
   // 영상을 보고 뒤로 돌아왔으면 직전 화면(더 불러온 영상·펼친 대회·스크롤)을 그대로 — lib/listState
-  const [restored] = useState(() => takeSnapshotIfBack());
+  // 방문 기록(history.state)에 심어 둔 키로 찾음 — 탭으로 새로 들어오면 키가 없어 맨 위부터
+  const [{ key: restoredKey, snapshot: restored }] = useState(() => readSnapshot());
+  const keyRef = useRef<string | null>(restoredKey);
+  const save = (patch: Parameters<typeof saveSnapshot>[1]) => { if (keyRef.current) saveSnapshot(keyRef.current, patch); };
   const [videos, setVideos] = useState(() =>
     restored && restored.videos.length > initialVideos.length ? restored.videos : initialVideos
   );
@@ -37,21 +40,22 @@ export default function VideoList({ initialVideos, practiceTotal, competitions, 
   const [loading, setLoading] = useState(false);
   const hasMore = videos.length < practiceTotal;
 
-  useEffect(() => { saveSnapshot({ videos }); }, [videos]);
+  useEffect(() => { save({ videos }); }, [videos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 스크롤 위치를 계속 기록하고, 돌아왔을 때는 화면이 그려진 직후 그 위치로
   useLayoutEffect(() => {
+    keyRef.current = ensureSnapshotKey();
     if (restored?.scrollY) {
       const y = restored.scrollY;
       window.scrollTo(0, y);
       // 브라우저의 자체 스크롤 복원이 늦게 덮어쓰는 경우 한 번 더
       requestAnimationFrame(() => window.scrollTo(0, y));
     }
-    saveSnapshot({ openComps: [...openComps.current], scrollY: restored?.scrollY ?? 0 });
+    save({ videos, openComps: [...openComps.current], scrollY: restored?.scrollY ?? 0 });
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => saveSnapshot({ scrollY: window.scrollY }));
+      raf = requestAnimationFrame(() => save({ scrollY: window.scrollY }));
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -64,7 +68,7 @@ export default function VideoList({ initialVideos, practiceTotal, competitions, 
   function onOpenChange(id: string, open: boolean) {
     if (open) openComps.current.add(id);
     else openComps.current.delete(id);
-    saveSnapshot({ openComps: [...openComps.current] });
+    save({ openComps: [...openComps.current] });
   }
 
   async function loadMore() {
