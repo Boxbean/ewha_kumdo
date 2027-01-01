@@ -169,6 +169,7 @@ def main():
     for i in data['items']:
         i.setdefault('src', 'seoul')
     seen = {(i['src'], i['id']) for i in data['items']}
+    filled = 0
 
     if backfill:
         for item in data['items']:
@@ -176,6 +177,8 @@ def main():
                 continue
             try:
                 _, _, _, info = detail(item['src'], item['id'])
+                if any(info.values()):
+                    filled += 1
                 item.update(info)
                 print(f"채움 {item['id']}: {info}")
             except Exception as e:
@@ -207,12 +210,15 @@ def main():
             new.append({'src': src, 'id': wid, 'title': title, 'posted': posted, 'files': files, **info, 'found': today, 'seed': src in seed_srcs})
             time.sleep(1)
 
-    # 게시판마다 글 번호 체계가 달라 게시일 → 글 번호 순으로 정렬
-    data['items'] = sorted(new + data['items'], key=lambda i: (i.get('posted') or i['found'], i['id']), reverse=True)[:80]
-    data['checked'] = today
-    with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+    # 새 공지도, 새로 채운 날짜도 없으면 파일을 그대로 둠 → 워크플로가 커밋·재배포하지 않음
+    # (checked 날짜는 화면에 쓰지 않으므로, 마지막으로 내용이 바뀐 날로 남아도 됨)
+    if new or filled:
+        # 게시판마다 글 번호 체계가 달라 게시일 → 글 번호 순으로 정렬
+        data['items'] = sorted(new + data['items'], key=lambda i: (i.get('posted') or i['found'], i['id']), reverse=True)[:80]
+        data['checked'] = today
+        with open(OUT, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+            f.write('\n')
 
     print(f'확인 {today}: 새 대회 공지 {len(new)}건' + (f" (seed: {','.join(sorted(seed_srcs))})" if seed_srcs else ''))
     for i in new:
