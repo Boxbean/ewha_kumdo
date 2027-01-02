@@ -3,14 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SERIES, HOLIDAYS, SCHEDULE_YEAR, Region } from '@/lib/schedule/data';
 import { ScheduleEvent, buildEvents, warnings, patternLabel, parseDate, fmt, addDays, WD } from '@/lib/schedule/predict';
+import { NoticeItem, Notices, boardOf, noticeUrl, dedupe } from '@/lib/schedule/notices';
 
-// 서울시검도회·경기도검도회 게시판 새 공지 (scripts/schedule/check_notices.py가 월·금에 갱신)
-// name·date·end·place는 본문이나 첨부 공문에서 읽은 값 — 못 읽으면 null
-export interface NoticeItem {
-  src?: 'seoul' | 'gyeonggi'; id: number; title: string; posted: string | null; files: string[]; found: string; seed: boolean;
-  name?: string | null; date?: string | null; end?: string | null; place?: string | null;
-}
-export interface Notices { checked: string | null; items: NoticeItem[] }
+// 예전 import 경로 호환 (app/schedule/page.tsx 등)
+export type { NoticeItem, Notices };
 
 const Y = SCHEDULE_YEAR;
 const G = '#00462A';
@@ -20,24 +16,6 @@ const SUB = '#374151';
 const MUTE = '#6B7280';
 const RED = '#dc2626';
 const REDSOFT = '#fef2f2';
-// 출처 게시판 (src가 없는 예전 항목은 서울)
-const BOARDS = {
-  seoul: { label: '서울', url: 'http://www.seoulkumdo.org/bbs/board.php?bo_table=seoulkumdo' },
-  gyeonggi: { label: '경기', url: 'http://www.kyungkum.org/bbs/board.php?bo_table=kyungkum' },
-} as const;
-const boardOf = (i: NoticeItem) => BOARDS[i.src ?? 'seoul'];
-// 같은 대회 공지가 두 게시판에 다 올라오면(예: 대선기) 하나만 보여줌 — 날짜와 이름(공백 제외)이 같으면 같은 대회.
-// 이름이 조금 다르게 올라오면 둘 다 보일 수 있음
-const sameKey = (i: NoticeItem) => `${i.date ?? ''}|${(i.name || i.title).replace(/\s+/g, '')}`;
-function dedupe(items: NoticeItem[]) {
-  const seen = new Set<string>();
-  return items.filter((i) => {
-    const k = sameKey(i);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
 const REGIONS: ('전체' | Region)[] = ['전체', '서울', '인천', '경기', '전국'];
 const SOON_DAYS = 14; // 새로 등록된 대회 / 다가오는 대회 기준
 
@@ -61,17 +39,22 @@ function kday(a: string, b?: string) {
 const pastLine = (e: ScheduleEvent) =>
   e.s.occ.slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map((o) => `${o.d.slice(2, 4)}년도: ${kday(o.d, o.e)}`).join(' | ');
 
-// 점선 테두리 — CSS dashed는 작은 도형에서 끊겨 보여서 촘촘한 줄무늬로 직접 그림
-function dashed(c: string, w = 1.5): React.CSSProperties {
-  const h = `repeating-linear-gradient(90deg, ${c} 0 2.5px, transparent 2.5px 4px)`;
-  const v = `repeating-linear-gradient(180deg, ${c} 0 2.5px, transparent 2.5px 4px)`;
+// 점선 테두리 — CSS dashed는 작은 도형에서 끊겨 보이고, 줄무늬 배경은 둥근 모서리에서 잘려서
+// 모서리까지 둥글게 그려지는 SVG 점선을 배경으로 깔아 씀 (r = 모서리 반경, 요소의 border-radius와 맞춤)
+function dashed(c: string, r = 4, w = 1.5): React.CSSProperties {
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'>` +
+    // 선을 가장자리에 두고 두 배 굵기로 그려 바깥 절반은 잘리게 함 → 보이는 굵기 = w (Safari도 calc 없이 동작)
+    `<rect width='100%' height='100%' rx='${r}' ry='${r}' ` +
+    `fill='none' stroke='${c}' stroke-width='${w * 2}' stroke-dasharray='3 2'/></svg>`;
   return {
     border: `${w}px solid transparent`,
-    backgroundImage: [h, h, v, v].join(', '),
-    backgroundSize: `100% ${w}px, 100% ${w}px, ${w}px 100%, ${w}px 100%`,
-    backgroundPosition: '0 0, 0 100%, 0 0, 100% 0',
-    backgroundRepeat: 'no-repeat',
+    borderRadius: r,
+    backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
     backgroundOrigin: 'border-box',
+    backgroundClip: 'border-box',
+    backgroundSize: '100% 100%',
+    backgroundRepeat: 'no-repeat',
   };
 }
 
@@ -157,7 +140,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
   const isFresh = (i: NoticeItem) => today !== null && !i.seed && -days(i.found) <= SOON_DAYS;
   const noticeRow = (i: NoticeItem, isNew = false): Row => ({
     key: `n${i.src ?? 'seoul'}${i.id}`, name: i.name || i.title, tag: boardOf(i).label,
-    when: noticeDate(i.date, i.end), place: i.place, href: `${boardOf(i).url}&wr_id=${i.id}`, isNew,
+    when: noticeDate(i.date, i.end), place: i.place, href: noticeUrl(i), isNew,
   });
   const items = dedupe(notices.items);
   const fresh = items.filter(isFresh).map((i) => noticeRow(i, true));
@@ -188,7 +171,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
       <div className="flex flex-wrap gap-x-4 gap-y-1 mb-1.5 text-xs" style={{ color: SUB }}>
         <Legend label="확정" style={{ backgroundColor: G, border: `1.5px solid ${G}` }} />
         <Legend label="예상" style={{ backgroundColor: GSOFT, border: `1.5px solid ${G}` }} />
-        <Legend label="예상 · 신뢰도 낮음" style={{ ...dashed(G), backgroundColor: '#fff' }} />
+        <Legend label="예상 · 신뢰도 낮음" style={{ ...dashed(G, 2), backgroundColor: '#fff' }} />
       </div>
       <p className="text-sm font-semibold mb-3" style={{ color: '#111' }}>
         {Y} 예상 대회 {EVENTS.length}개, 확정 {EVENTS.filter((e) => e.kind === '확정').length}개
@@ -216,7 +199,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
                     key={e.s.id}
                     className="block h-[7px] rounded-sm"
                     style={isLow(e)
-                      ? { ...dashed('currentColor'), opacity: 0.8 }
+                      ? { ...dashed(on ? '#fff' : G, 2), opacity: 0.8 }
                       : { border: '1.5px solid currentColor', backgroundColor: e.kind === '확정' ? 'currentColor' : 'transparent', opacity: e.kind === '확정' ? 1 : 0.8 }}
                   />
                 ))}
@@ -332,7 +315,7 @@ export default function ScheduleView({ notices }: { notices: Notices }) {
                     >
                       <span className="col-span-2 md:col-span-1 text-sm font-semibold" style={{ color: '#111' }}>{span(e)}</span>
                       <span className="text-sm font-semibold truncate" style={{ color: '#111' }}>{e.s.name}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full whitespace-nowrap" style={chipStyle(e)}>{tag(e)}</span>
+                      <span className="text-xs px-2 py-0.5 rounded whitespace-nowrap" style={chipStyle(e)}>{tag(e)}</span>
                       {past && <span className="col-span-2 md:col-start-2 md:col-span-2 text-xs" style={{ color: MUTE }}>{past}</span>}
                     </button>
                   );

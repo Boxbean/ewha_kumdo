@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Video } from '@/lib/types';
-import { extractYouTubeId, getYouTubeThumbnail, formatDate, getCompetitionColor } from '@/lib/utils';
+import { extractYouTubeId, getYouTubeThumbnail, formatDate } from '@/lib/utils';
 
 interface VideoCardProps {
   video: Video;
@@ -91,19 +91,19 @@ export default function VideoCard({ video, priority, autoplay, badge }: VideoCar
             }}
           />
 
-          {/* 좌상단: 대회명 또는 주제 배지 / 우상단: New 배지 */}
+          {/* 좌상단: 대회명 또는 주제 배지 / 우상단: New 배지 — 경기 영상은 모두 진초록, 그 외(주제)는 흰 바탕 회색 글자 */}
           <div className="absolute top-1.5 left-1.5 right-1.5 flex items-start justify-between gap-1">
             {badge ? (
               <span
                 className="text-xs font-semibold px-1.5 py-0.5 rounded truncate"
-                style={{ backgroundColor: competitionName ? getCompetitionColor(competitionName) : '#00462A', color: '#ffffff' }}
+                style={{ backgroundColor: '#00462A', color: '#ffffff' }}
               >
                 {badge}
               </span>
             ) : competitionName ? (
               <span
                 className="text-xs font-semibold px-1.5 py-0.5 rounded"
-                style={{ backgroundColor: getCompetitionColor(competitionName), color: '#ffffff' }}
+                style={{ backgroundColor: '#00462A', color: '#ffffff' }}
               >
                 {competitionName}
               </span>

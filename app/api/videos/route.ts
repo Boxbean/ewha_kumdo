@@ -44,8 +44,8 @@ export async function GET(req: NextRequest) {
   // 홈 맨 위 큰 영상 + 대회 목록 — 당겨서 새로고침용 (lib/homeFeed.ts)
   if (searchParams.get('home') === '1') {
     try {
-      const competitions = await fetchCompetitionSummaries(supabase);
-      return NextResponse.json({ hero: await fetchHomeHero(supabase, competitions), competitions });
+      const [competitions, practice] = await Promise.all([fetchCompetitionSummaries(supabase), fetchHeroVideos(supabase)]);
+      return NextResponse.json({ hero: await fetchHomeHero(supabase, competitions, practice), competitions });
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 500 });
     }
@@ -56,7 +56,8 @@ export async function GET(req: NextRequest) {
   if (stagedComp) {
     try {
       const data = await fetchCompetitionVideosStaged(supabase, stagedComp);
-      return NextResponse.json({ data: data.slice(0, limit) }, { headers: { 'Cache-Control': 'private, max-age=30' } });
+      // 공개 데이터라 Vercel CDN에 30초 캐시 — 홈 방문자마다 대회 줄당 쿼리 2개씩 나가던 것을 줄임 (홈 ISR 30초와 같은 주기)
+      return NextResponse.json({ data: data.slice(0, limit) }, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=300' } });
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 500 });
     }
