@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Video } from '@/lib/types';
 import { extractYouTubeId, getYouTubeThumbnail, formatDate, getCompetitionColor } from '@/lib/utils';
+import { matchupHeadline } from '@/lib/matchupHeadline';
 
 interface VideoCardProps {
   video: Video;
@@ -14,48 +15,14 @@ interface VideoCardProps {
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
-// 대진표 연결 데이터에서 "우리 쪽이 아닌" 선수를 상대로 판단
-// 두 선수 중 정확히 한쪽만 우리 팀일 때만 의미 있는 "상대"이므로, 그 외(둘 다 아니거나 둘 다 우리팀)는 표시하지 않음
-function getOpponent(video: Video): { name?: string; club?: string } | null {
-  const bm = video.bracket_match;
-  if (!bm || bm.player1_is_ours === bm.player2_is_ours) return null;
-  const opponent = bm.player1_is_ours
-    ? { name: bm.player2_name, club: bm.player2_club }
-    : { name: bm.player1_name, club: bm.player1_club };
-  return opponent.name ? opponent : null;
-}
-
-// 문자열을 안정적인 정수 해시로 변환 — 같은 입력엔 항상 같은 결과 (매 로딩마다 바뀌지 않음)
-function hashStringToIndex(str: string, mod: number): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  }
-  return hash % mod;
-}
-
-// 참가자가 3명 이상이면 한 명만 헤드라인에 노출되는데, 항상 첫 번째 태그만 나오면 그 사람만 계속 보이게 되므로
-// 영상 id로 해시를 내 다른 참가자가 골고루 걸리게 함 (영상별로 고정, 로딩마다 바뀌지는 않음)
-function getParticipantsHeadline(video: Video): string | null {
-  const participants = video.participants;
-  if (participants.length === 0) return null;
-  if (participants.length <= 2) return participants.join(', ');
-  const featuredIndex = hashStringToIndex(video.id, participants.length);
-  return `${participants[featuredIndex]} 외 ${participants.length - 1}명`;
-}
-
 export default function VideoCard({ video, priority, autoplay, badge }: VideoCardProps) {
   const isNew = Date.now() - new Date(video.created_at).getTime() < THREE_DAYS_MS;
   const videoId = extractYouTubeId(video.youtube_url);
   const thumbnail = videoId ? getYouTubeThumbnail(videoId) : null;
 
   const competitionName = video.competition?.name;
-  const opponent = getOpponent(video);
-  // 우리 쪽이 없는 대회 경기(다른 팀끼리)는 양쪽 이름을, 그 외 아무 정보가 없으면 제목을 보여줌 —
-  // 대회 영상은 썸네일이 비슷해서 글자가 없으면 카드끼리 구분이 안 됨
-  const bm = video.bracket_match;
-  const matchup = bm?.player1_name && bm?.player2_name ? `${bm.player1_name} vs ${bm.player2_name}` : null;
-  const headline = opponent?.name ? `vs ${opponent.name}` : getParticipantsHeadline(video) ?? matchup ?? video.title;
+  // 카드는 대회명·날짜 제목 아래 묶여 보이므로 흰 글씨는 "이은재 vs 박수빈"만 (대회명·도장명 없이)
+  const headline = matchupHeadline(video);
 
   return (
     <Link href={`/video/${video.id}${autoplay ? '?autoplay=1' : ''}`} className="block group h-full">
@@ -127,17 +94,12 @@ export default function VideoCard({ video, priority, autoplay, badge }: VideoCar
             )}
           </div>
 
-          {/* 하단: 상대 이름 또는 참가자 헤드라인 */}
+          {/* 하단: "A vs B" */}
           {headline && (
             <div className="absolute left-2 right-2 bottom-2">
               <p className="text-sm font-bold leading-snug line-clamp-2" style={{ color: '#ffffff' }}>
                 {headline}
               </p>
-              {opponent?.club && (
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                  {opponent.club}
-                </p>
-              )}
             </div>
           )}
         </div>
