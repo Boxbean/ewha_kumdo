@@ -1,5 +1,6 @@
 # 대회 일정 페이지의 "새 공지": 서울시·경기도검도회 게시판의 새 대회 공지를 매주 월·금 오전 9시(KST)에 확인
 # lib/schedule/notices.json만 고쳐 커밋한다. 다른 파일은 건드리지 않는다.
+# 새 공지가 없으면 스크립트가 파일을 고치지 않으므로 커밋(과 Vercel 재배포)도 생기지 않는다.
 name: schedule-notices
 on:
   schedule:
